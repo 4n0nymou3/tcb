@@ -5,7 +5,7 @@ export function buildConfig(token, dom, ip, port, security, fp, path, label, ech
   const isXhttp = transport === 'xhttp';
   const params = new URLSearchParams(isXhttp ? {
     encryption: 'none', security: security, type: 'xhttp',
-    host: dom, path: path, mode: 'stream-one'
+    host: dom, path: path, mode: 'stream-one', extra: JSON.stringify({ noGRPCHeader: true })
   } : {
     encryption: 'none', security: security, type: 'ws',
     host: dom, path: path + '?ed=2560'
@@ -92,7 +92,7 @@ function toFinalMaskArray(raw) {
 function buildStreamSettings(dom, path, fp, security, echEnable, echDns, fragEnable, fragPackets, fragLength, fragInterval, fragMaxSplit, outboundSockopt, advTls) {
   const isXhttp = !!(advTls && advTls.isXhttp);
   const streamSettings = isXhttp
-    ? { network: 'xhttp', xhttpSettings: { host: dom, path: path, mode: 'stream-one' }, sockopt: outboundSockopt }
+    ? { network: 'xhttp', xhttpSettings: { host: dom, path: path, mode: 'stream-one', noGRPCHeader: true }, sockopt: outboundSockopt }
     : { network: 'ws', wsSettings: { host: dom, path: path }, sockopt: outboundSockopt };
   if (security === 'tls') {
     streamSettings.security = 'tls';
