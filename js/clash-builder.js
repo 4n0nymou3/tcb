@@ -169,7 +169,7 @@ export function buildClashConfig(token, password, dom, ips, tlsPorts, wsPorts, f
         'ip-version': ipv6Enable ? 'ipv4-prefer' : 'ipv4',
         tfo: tcpFastOpen,
         ...(isXhttp
-          ? { network: 'xhttp', 'xhttp-opts': { path: basePath, host: dom, mode: 'stream-one' } }
+          ? { network: 'xhttp', 'xhttp-opts': { path: basePath, host: dom, mode: 'stream-one', 'no-grpc-header': true } }
           : { network: 'ws', 'ws-opts': { path: basePath, 'max-early-data': 2560, 'early-data-header-name': 'Sec-WebSocket-Protocol', headers: { Host: dom } } })
       };
       if (isTls) {
@@ -226,7 +226,7 @@ export function buildClashConfig(token, password, dom, ips, tlsPorts, wsPorts, f
           'ip-version': ipv6Enable ? 'ipv4-prefer' : 'ipv4',
           tfo: tcpFastOpen,
           ...(isXhttp
-            ? { network: 'xhttp', 'xhttp-opts': { path: basePath, host: customDomain, mode: 'stream-one' } }
+            ? { network: 'xhttp', 'xhttp-opts': { path: basePath, host: customDomain, mode: 'stream-one', 'no-grpc-header': true } }
             : { network: 'ws', 'ws-opts': { path: basePath, 'max-early-data': 2560, 'early-data-header-name': 'Sec-WebSocket-Protocol', headers: { Host: customDomain } } }),
           tls: true,
           'client-fingerprint': fp === 'randomized' ? 'random' : fp,
