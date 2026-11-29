@@ -353,6 +353,7 @@ WebSocket is the default. XHTTP (`stream-one` mode) is optional and experimental
 
 - It builds VLESS only and TLS ports only; XHTTP needs HTTP/2 over TLS to pass through Cloudflare.
 - It appears in the links, the Xray JSON and the Clash/Mihomo YAML. The Sing-box core does not support XHTTP, so no Sing-box output is built for it.
+- XHTTP requests are sent without the gRPC header (`application/grpc`), because Cloudflare rejects such requests with a 403 on domains where gRPC is not enabled (including workers.dev). In the links this setting is carried in the `extra` parameter; if your client does not support `extra`, use the Xray JSON output.
 - The Xray core shows a deprecation notice for the WebSocket transport and for the Trojan protocol; the notice is not an error and both still work.
 - Cloudflare limit: the maximum size of a request body that reaches a Worker depends on the plan of the domain (Free and Pro: 100 MB, Business: 200 MB). In XHTTP mode the data you send (upload) is the body of that request, so a very large upload on a single connection may be cut. This limit does not apply to the response (download); Cloudflare sets no size limit on response bodies.
 
