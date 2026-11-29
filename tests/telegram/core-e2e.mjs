@@ -4,27 +4,35 @@ import path from 'node:path';
 import http from 'node:http';
 import http2 from 'node:http2';
 import crypto from 'node:crypto';
-import { fileURLToPath } from 'node:url';
 import { spawn, execFile } from 'node:child_process';
+import { generateOutputs, root } from './app-harness.mjs';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const coresDir = process.env.CORES_DIR;
 if (!coresDir) { console.log('[SKIP] core-e2e: set CORES_DIR to a folder holding xray/xray and mihomo'); process.exit(0); }
 const xrayBin = path.join(coresDir, 'xray/xray');
 const mihomoBin = path.join(coresDir, 'mihomo');
-const TOKEN = '11111111-2222-4333-8444-555555555555';
 const HPORT = 8790, WPORT = 8788, EPORT = 9101, WINSP = 9391;
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tcb-core-e2e-'));
 const procs = [];
-const keyF = path.join(tmp, 'k.pem'), crtF = path.join(tmp, 'c.pem');
-await new Promise((res, rej) => execFile('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', keyF, '-out', crtF, '-days', '2', '-subj', '/CN=x.example', '-addext', 'subjectAltName=DNS:x.example,DNS:localhost,IP:127.0.0.1'], (e) => (e ? rej(e) : res())));
-const pin = crypto.createHash('sha256').update(new crypto.X509Certificate(fs.readFileSync(crtF)).raw).digest('hex');
 let pass = 0, fail = 0;
 const check = (n, c, d) => { if (c) { pass++; console.log('[PASS] ' + n); } else { fail++; console.log('[FAIL] ' + n + (d ? ' :: ' + String(d).slice(0, 300) : '')); } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const run = (cmd, args, opts = {}) => { const lf = fs.openSync(path.join(tmp, path.basename(cmd) + procs.length + '.log'), 'w'); const p = spawn(cmd, args, { stdio: ['ignore', lf, lf], detached: false, ...opts }); procs.push(p); return p; };
+const run = (cmd, args, opts = {}) => { const lf = fs.openSync(path.join(tmp, path.basename(cmd) + procs.length + '.log'), 'w'); const p = spawn(cmd, args, { stdio: ['ignore', lf, lf], detached: false, ...opts }); procs.push({ p, log: path.join(tmp, path.basename(cmd) + (procs.length) + '.log') }); return p; };
 const sh = (cmd, args, timeout = 40000) => new Promise((res) => execFile(cmd, args, { timeout, encoding: 'buffer', maxBuffer: 1 << 26 }, (e, out) => res({ err: e, out })));
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
+const logOf = (p) => { const r = procs.find((x) => x.p === p); try { return fs.readFileSync(r.log, 'utf8'); } catch (_) { return ''; } };
+
+const keyF = path.join(tmp, 'k.pem'), crtF = path.join(tmp, 'c.pem');
+await new Promise((res, rej) => execFile('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', keyF, '-out', crtF, '-days', '2', '-subj', '/CN=x.example', '-addext', 'subjectAltName=DNS:x.example,DNS:localhost,IP:127.0.0.1'], (e) => (e ? rej(e) : res())));
+const pin = crypto.createHash('sha256').update(new crypto.X509Certificate(fs.readFileSync(crtF)).raw).digest('hex');
+
+const generate = (transport) => generateOutputs(async (h) => { h.setVal('wdom', 'x.example'); h.setVal('ips', '104.16.0.1'); h.setVal('transport', transport); });
+const wsOut = await generate('ws');
+const xhOut = await generate('xhttp');
+const wsX = JSON.parse(wsOut.xray);
+const xhX = JSON.parse(xhOut.xray);
+const xhC = JSON.parse(xhOut.clash);
+const TOKEN = xhX.outbounds.find((o) => o.protocol === 'vless').settings.vnext[0].users[0].id;
 
 globalThis.fetch = async (u) => { const f = path.join(root, String(u)); return fs.existsSync(f) ? { ok: true, status: 200, text: async () => fs.readFileSync(f, 'utf8') } : { ok: false, status: 404, text: async () => '' }; };
 const { buildWorker } = await import(path.join(root, 'js/worker-builder.js'));
@@ -39,45 +47,89 @@ const srv = http.createServer((req, res) => {
   res.setHeader('content-length', blob.length); res.end(blob);
 }).listen(EPORT, '127.0.0.1');
 
-const wr = run('npx', ['--prefix', path.join(root, 'tests/telegram'), 'wrangler', 'dev', '--local', '--port', String(WPORT), '--inspector-port', String(WINSP)], { cwd: wdir });
-let up = false;
-for (let i = 0; i < 60 && !up; i++) { await sleep(1000); try { const r = await fetch0(`http://127.0.0.1:${WPORT}/`); up = r === 200; } catch (_) {} }
+run('npx', ['--prefix', path.join(root, 'tests/telegram'), 'wrangler', 'dev', '--local', '--port', String(WPORT), '--inspector-port', String(WINSP)], { cwd: wdir });
 function fetch0(u) { return new Promise((res, rej) => http.get(u, (r) => { r.resume(); res(r.statusCode); }).on('error', rej)); }
+let up = false;
+for (let i = 0; i < 120 && !up; i++) { await sleep(1000); try { up = (await fetch0(`http://127.0.0.1:${WPORT}/`)) === 200; } catch (_) {} }
 check('local workerd serves the built worker', up);
 
-const xrayCfg = (port, stream, target = WPORT) => ({ log: { loglevel: 'warning' }, inbounds: [{ listen: '127.0.0.1', port, protocol: 'socks', settings: { udp: true } }], outbounds: [{ protocol: 'vless', settings: { vnext: [{ address: '127.0.0.1', port: target, users: [{ id: TOKEN, encryption: 'none' }] }] }, streamSettings: stream }] });
-fs.writeFileSync(path.join(tmp, 'x-ws.json'), JSON.stringify(xrayCfg(10821, { network: 'ws', wsSettings: { host: 'x.example', path: '/?ed=2560' } })));
+let grpcRejected = 0;
 const h2front = http2.createSecureServer({ key: fs.readFileSync(keyF), cert: fs.readFileSync(crtF), allowHTTP1: false });
 h2front.on('request', (req, res) => {
-  const up = http.request({ host: '127.0.0.1', port: WPORT, method: req.method, path: req.url, headers: { host: 'x.example', 'content-type': req.headers['content-type'] || 'application/octet-stream', 'transfer-encoding': 'chunked' } }, (ur) => { res.writeHead(ur.statusCode, { 'content-type': ur.headers['content-type'], 'cache-control': 'no-store' }); ur.pipe(res); });
-  up.on('error', () => { try { res.destroy(); } catch (_) {} });
-  req.pipe(up);
-  res.on('close', () => up.destroy());
+  if (/^application\/grpc/i.test(req.headers['content-type'] || '')) { grpcRejected++; res.writeHead(403, { 'content-type': 'text/plain' }); res.end('gRPC is not enabled on this zone'); return; }
+  const up2 = http.request({ host: '127.0.0.1', port: WPORT, method: req.method, path: req.url, headers: { host: 'x.example', 'content-type': req.headers['content-type'] || 'application/octet-stream', 'transfer-encoding': 'chunked' } }, (ur) => { res.writeHead(ur.statusCode, { 'content-type': ur.headers['content-type'], 'cache-control': 'no-store' }); ur.pipe(res); });
+  up2.on('error', () => { try { res.destroy(); } catch (_) {} });
+  req.pipe(up2);
+  res.on('close', () => up2.destroy());
 });
 h2front.listen(HPORT, '127.0.0.1');
-fs.writeFileSync(path.join(tmp, 'x-xh.json'), JSON.stringify(xrayCfg(10822, { network: 'xhttp', xhttpSettings: { host: 'x.example', path: '/', mode: 'stream-one' }, security: 'tls', tlsSettings: { serverName: 'x.example', alpn: ['h2'], pinnedPeerCertSha256: pin } }, HPORT)));
-const mh = path.join(tmp, 'mh'); fs.mkdirSync(mh);
-fs.writeFileSync(path.join(mh, 'config.yaml'), JSON.stringify({ 'mixed-port': 10823, mode: 'global', 'log-level': 'warning', proxies: [{ name: 'p', type: 'vless', server: '127.0.0.1', port: HPORT, uuid: TOKEN, udp: false, tls: true, 'skip-cert-verify': true, servername: 'x.example', alpn: ['h2'], network: 'xhttp', 'xhttp-opts': { path: '/', host: 'x.example', mode: 'stream-one' } }], 'proxy-groups': [{ name: 'GLOBAL', type: 'select', proxies: ['p'] }] }));
+
+const toLocalXray = (src, socks, target, mutate) => {
+  const cfg = JSON.parse(JSON.stringify(src));
+  for (const o of cfg.outbounds) {
+    if (o.protocol !== 'vless') continue;
+    o.settings.vnext[0].address = '127.0.0.1';
+    o.settings.vnext[0].port = target.port;
+    o.settings.vnext[0].users[0].id = TOKEN;
+    if (target.tls) { o.streamSettings.tlsSettings.serverName = 'x.example'; o.streamSettings.tlsSettings.pinnedPeerCertSha256 = pin; }
+    else { o.streamSettings.security = 'none'; delete o.streamSettings.tlsSettings; }
+    if (mutate) mutate(o);
+  }
+  cfg.inbounds = cfg.inbounds.filter((i) => i.tag === 'mixed-in');
+  cfg.inbounds[0].port = socks;
+  cfg.dns = { servers: ['localhost'], queryStrategy: 'UseIP', tag: 'dns-module' };
+  cfg.routing.domainStrategy = 'AsIs';
+  cfg.routing.rules = cfg.routing.rules.filter((r) => r.inboundTag?.[0] !== 'dns-in' && !(r.ip || []).includes('geoip:private') && !(r.domain || []).includes('geosite:private'));
+  return cfg;
+};
+const toLocalMihomo = (clash, port, mutate) => {
+  const px = JSON.parse(JSON.stringify(clash.proxies.find((x) => x.network === 'xhttp')));
+  px.server = '127.0.0.1'; px.port = HPORT; px.uuid = TOKEN; px.servername = 'x.example'; px['skip-cert-verify'] = true;
+  delete px['dialer-proxy'];
+  if (mutate) mutate(px);
+  return { 'mixed-port': port, mode: 'global', 'log-level': 'warning', proxies: [px], 'proxy-groups': [{ name: 'GLOBAL', type: 'select', proxies: [px.name] }] };
+};
+
+const mh = (name) => { const d = path.join(tmp, name); fs.mkdirSync(d); return d; };
 const env = { ...process.env, XRAY_LOCATION_ASSET: coresDir };
-run(xrayBin, ['run', '-c', path.join(tmp, 'x-ws.json')], { env });
-run(xrayBin, ['run', '-c', path.join(tmp, 'x-xh.json')], { env });
-run(mihomoBin, ['-d', mh, '-f', path.join(mh, 'config.yaml')]);
-await sleep(3000);
+const startXray = (name, cfg) => { const f = path.join(tmp, name + '.json'); fs.writeFileSync(f, JSON.stringify(cfg)); return run(xrayBin, ['run', '-c', f], { env }); };
+const startMihomo = (name, cfg) => { const d = mh(name); fs.writeFileSync(path.join(d, 'config.yaml'), JSON.stringify(cfg)); return run(mihomoBin, ['-d', d, '-f', path.join(d, 'config.yaml')]); };
+
+const clients = {
+  xrayWs: { label: 'xray over WebSocket (generated config)', proxy: 'socks5h://127.0.0.1:10821', p: startXray('x-ws', toLocalXray(wsX, 10821, { port: WPORT, tls: false })) },
+  xrayXh: { label: 'xray over XHTTP stream-one (generated config)', proxy: 'socks5h://127.0.0.1:10822', p: startXray('x-xh', toLocalXray(xhX, 10822, { port: HPORT, tls: true })) },
+  mihomoXh: { label: 'mihomo over XHTTP stream-one (generated config)', proxy: 'http://127.0.0.1:10823', p: startMihomo('mh-xh', toLocalMihomo(xhC, 10823)) },
+  xrayBad: { label: 'xray XHTTP with the gRPC header left on', proxy: 'socks5h://127.0.0.1:10824', p: startXray('x-bad', (() => { const c = toLocalXray(xhX, 10824, { port: HPORT, tls: true }, (o) => { delete o.streamSettings.xhttpSettings.noGRPCHeader; }); c.log = { loglevel: 'info', access: 'none' }; return c; })()) },
+  mihomoBad: { label: 'mihomo XHTTP with the gRPC header left on', proxy: 'http://127.0.0.1:10825', p: startMihomo('mh-bad', toLocalMihomo(xhC, 10825, (px) => { delete px['xhttp-opts']['no-grpc-header']; })) }
+};
+await sleep(3500);
 
 const upFile = path.join(tmp, 'up.bin'); fs.writeFileSync(upFile, upBlob);
-for (const [label, scheme, port] of [['xray over WebSocket', 'socks5h', 10821], ['xray over XHTTP stream-one', 'socks5h', 10822], ['mihomo over XHTTP stream-one', 'http', 10823]]) {
-  const proxy = `${scheme}://127.0.0.1:${port}`;
-  const d = await sh('curl', ['-s', '-m', '40', '-x', proxy, `http://127.0.0.1:${EPORT}/big`]);
+const target = `http://127.0.0.1:${EPORT}`;
+for (const k of ['xrayWs', 'xrayXh', 'mihomoXh']) {
+  const { label, proxy } = clients[k];
+  const before = grpcRejected;
+  const d = await sh('curl', ['-s', '-m', '40', '-x', proxy, `${target}/big`]);
   check(`${label}: 3 MB download arrives intact`, !d.err && d.out.length === blob.length && sha(d.out) === sha(blob), d.err && d.err.message);
-  const u = await sh('curl', ['-s', '-m', '40', '-x', proxy, '--data-binary', '@' + upFile, '-H', 'content-type: application/octet-stream', `http://127.0.0.1:${EPORT}/up`]);
+  const u = await sh('curl', ['-s', '-m', '40', '-x', proxy, '--data-binary', '@' + upFile, '-H', 'content-type: application/octet-stream', `${target}/up`]);
   check(`${label}: 3 MB upload arrives intact`, !u.err && u.out.toString() === sha(upBlob), u.err && u.err.message);
-  let ok = 0;
-  const rs = await Promise.all(Array.from({ length: 8 }, () => sh('curl', ['-s', '-m', '30', '-x', proxy, `http://127.0.0.1:${EPORT}/big`])));
-  for (const r of rs) if (!r.err && r.out.length === blob.length) ok++;
+  const rs = await Promise.all(Array.from({ length: 8 }, () => sh('curl', ['-s', '-m', '30', '-x', proxy, `${target}/big`])));
+  const ok = rs.filter((r) => !r.err && r.out.length === blob.length).length;
   check(`${label}: 8 parallel connections all complete`, ok === 8, ok + '/8');
+  check(`${label}: not a single request carried a gRPC content type`, grpcRejected === before, `rejected=${grpcRejected - before}`);
 }
 
-for (const p of procs) { try { p.kill('SIGKILL'); } catch (_) {} }
+for (const k of ['xrayBad', 'mihomoBad']) {
+  const { label, proxy } = clients[k];
+  const before = grpcRejected;
+  const d = await sh('curl', ['-s', '-m', '12', '-x', proxy, `${target}/big`]);
+  const failed = !!d.err || d.out.length !== blob.length;
+  check(`negative control, ${label}: the download fails`, failed);
+  check(`negative control, ${label}: the edge rejected the gRPC content type`, grpcRejected > before, `rejected=${grpcRejected - before}`);
+}
+check('negative control: xray logs the same error a phone shows (unexpected status 403)', /unexpected status 403/.test(logOf(clients.xrayBad.p)));
+
+for (const { p } of procs) { try { p.kill('SIGKILL'); } catch (_) {} }
 srv.close(); h2front.close();
 await sleep(500);
 if (!process.env.KEEP_TMP) fs.rmSync(tmp, { recursive: true, force: true }); else console.log('tmp kept: ' + tmp);
