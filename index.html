@@ -241,8 +241,10 @@
         <select id="transport">
           <option value="ws" selected>WebSocket</option>
           <option value="xhttp">XHTTP (stream-one)</option>
+          <option value="xhttp-grpc">XHTTP (stream-one) + gRPC</option>
         </select>
       </div>
+      <p class="hint mt-8" id="xhttpGrpcNote" style="display:none" data-i18n="hint.xhttpGrpc">حالت XHTTP با هدر gRPC فقط روی دامنه‌ی شخصی کار می‌کند که پروکسی‌شده (ابر نارنجی) و گزینه‌ی gRPC در بخش Network آن روشن باشد؛ فقط پورت 443 و فقط VLESS ساخته می‌شود و خروجی‌ها فقط دامنه‌ی شخصی را دارند.</p>
       <p class="hint mt-8" id="xhttpNote" style="display:none" data-i18n="hint.xhttp">حالت XHTTP فقط VLESS روی پورت‌های TLS می‌سازد و فقط در کانفیگ‌های لینک، Xray و Clash/Mihomo ظاهر می‌شود؛ Sing-box از XHTTP پشتیبانی نمی‌کند.</p>
       <p class="hint mt-8" data-i18n="hint.protocolChoice">می‌توانید فقط VLESS، فقط Trojan یا هر دو را همزمان فعال کنید — تمام کانفیگ‌های Link و فایل‌های JSON/YAML بر اساس همین انتخاب ساخته می‌شوند.</p>
     </div>
