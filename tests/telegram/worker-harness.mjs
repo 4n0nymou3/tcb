@@ -11,8 +11,8 @@ export const sleep = (ms) => new Promise((r) => realSetTimeout(r, ms));
 
 const xorArr = (s) => '[' + [...s].map((c) => c.charCodeAt(0) ^ 75).join(',') + ']';
 
-export function fillTemplate(src) {
-  return src.replace('__WORKER_TOKEN_ARRAY__', xorArr(TOKEN)).replace('__WORKER_TROJAN_ARRAY__', xorArr('pw-test')).replace('__WORKER_FALLBACK_STRING__', '""');
+export function fillTemplate(src, debug = false) {
+  return src.replace('__WORKER_TOKEN_ARRAY__', xorArr(TOKEN)).replace('__WORKER_TROJAN_ARRAY__', xorArr('pw-test')).replace('__WORKER_FALLBACK_STRING__', '""').replace('__WORKER_DEBUG__', debug ? 'true' : 'false');
 }
 
 export async function sources() {
@@ -27,7 +27,8 @@ export async function sources() {
   globalThis.fetch = async () => ({ ok: false, status: 404, text: async () => '' });
   const hardcoded = await (await import(url + '?hardcoded')).buildWorker(TOKEN, 'pw-test', '');
   globalThis.fetch = realFetch;
-  return { manual, viaTemplate, hardcoded };
+  const manualDebug = fillTemplate(fs.readFileSync(process.env.WORKER_SRC_OVERRIDE || path.join(root, 'manual-worker/worker.js'), 'utf8'), true);
+  return { manual, viaTemplate, hardcoded, manualDebug };
 }
 
 export function installFakeTimers(delays) {
