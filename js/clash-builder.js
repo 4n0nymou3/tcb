@@ -1,3 +1,4 @@
+import { isXhttpTransport, keepsGrpcHeader } from './config-builder.js';
 import { randomizeCase, resolveSelectedCountries, resolveSelectedBlockRules, resolveSelectedSanctionRules, durationToSeconds, resolveTcbLabel, resolveLanAuth, resolveLogLevel } from './proxy-utils.js';
 
 const CLASH_COUNTRY_RULES = {
@@ -127,7 +128,8 @@ export function buildClashConfig(token, password, dom, ips, tlsPorts, wsPorts, f
     remoteDnsVal, localDnsVal, tcpFastOpen, logLevel, echEnable, routingCountries, blockRules, leastPingInterval, parsedChain, jsonName, customDomainUsed, customDomain,
     sanctionDnsVal, sanctionBypass, customBypassRules, customBlockRules, customSanctionRules, transport
   } = settings;
-  const isXhttp = transport === 'xhttp';
+  const isXhttp = isXhttpTransport(transport);
+  const xhttpOptsExtra = keepsGrpcHeader(transport) ? {} : { 'no-grpc-header': true };
 
   const lanAuth = resolveLanAuth(lanAccess, lanUsername, lanPassword);
 
@@ -169,7 +171,7 @@ export function buildClashConfig(token, password, dom, ips, tlsPorts, wsPorts, f
         'ip-version': ipv6Enable ? 'ipv4-prefer' : 'ipv4',
         tfo: tcpFastOpen,
         ...(isXhttp
-          ? { network: 'xhttp', 'xhttp-opts': { path: basePath, host: dom, mode: 'stream-one', 'no-grpc-header': true } }
+          ? { network: 'xhttp', 'xhttp-opts': { path: basePath, host: dom, mode: 'stream-one', ...xhttpOptsExtra } }
           : { network: 'ws', 'ws-opts': { path: basePath, 'max-early-data': 2560, 'early-data-header-name': 'Sec-WebSocket-Protocol', headers: { Host: dom } } })
       };
       if (isTls) {
@@ -226,7 +228,7 @@ export function buildClashConfig(token, password, dom, ips, tlsPorts, wsPorts, f
           'ip-version': ipv6Enable ? 'ipv4-prefer' : 'ipv4',
           tfo: tcpFastOpen,
           ...(isXhttp
-            ? { network: 'xhttp', 'xhttp-opts': { path: basePath, host: customDomain, mode: 'stream-one', 'no-grpc-header': true } }
+            ? { network: 'xhttp', 'xhttp-opts': { path: basePath, host: customDomain, mode: 'stream-one', ...xhttpOptsExtra } }
             : { network: 'ws', 'ws-opts': { path: basePath, 'max-early-data': 2560, 'early-data-header-name': 'Sec-WebSocket-Protocol', headers: { Host: customDomain } } }),
           tls: true,
           'client-fingerprint': fp === 'randomized' ? 'random' : fp,
