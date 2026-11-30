@@ -1,5 +1,5 @@
 import {
-  sources, installFakeTimers, installRuntimeFakes, loadWorker, makeDoh, makeCheck, bodyController, readUntilDone, splitAnswers,
+  sources, TOKEN, installFakeTimers, installRuntimeFakes, loadWorker, makeDoh, makeCheck, bodyController, readUntilDone, splitAnswers,
   vlessHeader, dnsQuery, frame, cat, queryId, okAnswer, answerFor, sleep, RealResponse
 } from './worker-harness.mjs';
 
@@ -323,6 +323,58 @@ async function suite(label, worker, src) {
 
 await suite('manual', await loadWorker(srcs.manual, 'm'), srcs.manual);
 await suite('hardcoded', await loadWorker(srcs.hardcoded, 'h'), srcs.hardcoded);
+
+
+{
+  const logs = [];
+  const origLog = console.log;
+  console.log = (...a) => { if (typeof a[0] === 'string' && a[0].startsWith('xhttp ')) logs.push(a.join(' ')); else origLog(...a); };
+  const quiet = await loadWorker(srcs.manual, 'q');
+  const loud = await loadWorker(srcs.manualDebug, 'd');
+  const dohq = makeDoh(); dohq.handler = async (c) => okAnswer(c);
+
+  {
+    const { bc, res } = await xhttpOpen(quiet);
+    bc.push(cat(vlessHeader(2, 53, '1.1.1.1'), frame(dnsQuery(9001))));
+    await sleep(40); bc.end();
+    await readUntilDone(res);
+    await sleep(30);
+    check('debug off (default): the Worker writes no diagnostic line', logs.length === 0, logs.join('|'));
+  }
+  {
+    logs.length = 0;
+    const { bc, res } = await xhttpOpen(loud);
+    bc.push(cat(vlessHeader(2, 53, '1.1.1.1'), frame(dnsQuery(9002))));
+    await sleep(40); bc.end();
+    await readUntilDone(res);
+    await sleep(30);
+    const rec = logs.length === 1 ? JSON.parse(logs[0].slice(6)) : null;
+    check('debug on: exactly one summary line per request', logs.length === 1, String(logs.length));
+    check('debug on: line reports how the request arrived (content type, length, encoding, chunks, bytes, timings, outcome)', !!rec && ['ct', 'cl', 'te', 'n', 'f', 'ft', 'up', 'down', 'why', 'pt', 'at', 'ms'].every((k) => k in rec) && rec.ct === '-' && rec.n >= 1 && rec.up > 0 && rec.down > 0 && rec.pt === 53 && rec.why === 'done', JSON.stringify(rec));
+    check('debug on: the line never contains the token, a hostname or an IP address', !!logs[0] && !logs[0].includes(TOKEN) && !logs[0].includes(TOKEN.replace(/-/g, '')) && !/1\.1\.1\.1|example/.test(logs[0]), logs[0]);
+  }
+  {
+    logs.length = 0;
+    const { bc, res } = await xhttpOpen(loud);
+    bc.push(cat(vlessHeader(2, 53, '1.1.1.1'), frame(dnsQuery(9003))));
+    await sleep(30);
+    await res.body.cancel();
+    await sleep(60);
+    const rec = logs.length === 1 ? JSON.parse(logs[0].slice(6)) : null;
+    check('debug on: a client that cancels is recorded as cancel', !!rec && rec.why === 'cancel', logs.join('|'));
+  }
+  {
+    logs.length = 0;
+    const bad = Uint8Array.from([1, ...vlessHeader(2, 53, '1.1.1.1').slice(1)]);
+    const { bc, res } = await xhttpOpen(loud);
+    bc.push(cat(bad, frame(dnsQuery(9004))));
+    await readUntilDone(res);
+    await sleep(30);
+    const rec = logs.length === 1 ? JSON.parse(logs[0].slice(6)) : null;
+    check('debug on: a rejected first packet is recorded as err with no destination', !!rec && rec.why === 'err' && rec.pt === 0 && rec.at === '-', logs.join('|'));
+  }
+  console.log = origLog;
+}
 
 check('manual Worker and the hardcoded copy in worker-builder.js contain identical DNS logic', (() => { const pick = (x) => { const a = x.indexOf('const _CFD='); const b = x.indexOf('async function _hw('); return x.slice(a, b); }; return pick(srcs.manual) === pick(srcs.hardcoded) && pick(srcs.manual).length > 500; })());
 check('manual Worker, template-built Worker and hardcoded copy are byte-identical after placeholder substitution', srcs.manual === srcs.viaTemplate && srcs.manual === srcs.hardcoded);
