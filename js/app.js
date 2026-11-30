@@ -1,5 +1,5 @@
 import { buildWorker, buildWorkerZip } from './worker-builder.js';
-import { buildConfig, buildTrojanConfig, buildJsonConfig } from './config-builder.js';
+import { buildConfig, buildTrojanConfig, buildJsonConfig, isXhttpTransport } from './config-builder.js';
 import { buildSingboxConfig } from './singbox-builder.js';
 import { buildClashConfig } from './clash-builder.js';
 import { parseChainConfig } from './chain-parser.js';
@@ -24,6 +24,10 @@ function uuid4() {
     const r = Math.random() * 16 | 0;
     return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
   });
+}
+
+function workerDebugFlag() {
+  try { return new URLSearchParams(window.location.search).get('debug') === '1'; } catch (_) { return false; }
 }
 
 function genPassword() {
@@ -67,7 +71,7 @@ function copyWithFeedback(text, toastKey, btn, toastParams) {
 
 async function renderWorker(token, password, fallbackDomain) {
   if (!token || !password) return;
-  const code = await buildWorker(token, password, fallbackDomain);
+  const code = await buildWorker(token, password, fallbackDomain, workerDebugFlag());
   renderCodeBlock('workerDisplay', code, highlightJsLine);
 }
 
@@ -112,7 +116,7 @@ async function cpWorker(e) {
   const token = document.getElementById('uid').value.trim();
   const password = currentPassword();
   if (!token || !password) { toast(t('toast.needTokenPassword')); return; }
-  const code = await buildWorker(token, password, currentFallbackDomain());
+  const code = await buildWorker(token, password, currentFallbackDomain(), workerDebugFlag());
   copyWithFeedback(code, 'toast.workerCopied', btn);
 }
 
@@ -120,7 +124,7 @@ async function dlWorker() {
   const token = document.getElementById('uid').value.trim();
   const password = currentPassword();
   if (!token || !password) { toast(t('toast.needTokenPasswordEnter')); return; }
-  const code = await buildWorker(token, password, currentFallbackDomain());
+  const code = await buildWorker(token, password, currentFallbackDomain(), workerDebugFlag());
   downloadFile(code, 'worker.js', 'text/javascript');
   toast(t('toast.workerDownloaded'));
 }
@@ -129,7 +133,7 @@ async function dlWorkerZip() {
   const token = document.getElementById('uid').value.trim();
   const password = currentPassword();
   if (!token || !password) { toast(t('toast.needTokenPasswordEnter')); return; }
-  const zipBytes = await buildWorkerZip(token, password, currentFallbackDomain());
+  const zipBytes = await buildWorkerZip(token, password, currentFallbackDomain(), workerDebugFlag());
   downloadFile(zipBytes, 'tcb-pages-worker.zip', 'application/zip');
   toast(t('toast.workerZipDownloaded'));
 }
@@ -242,7 +246,7 @@ async function dlTelegram() {
 
 function updateWsPortsAvailability() {
   const isPages = deployTarget === 'pages';
-  const isXhttp = document.getElementById('transport').value === 'xhttp';
+  const isXhttp = isXhttpTransport(document.getElementById('transport').value);
   const noPlain = isPages || isXhttp;
   document.getElementById('wsPortsRow').classList.toggle('disabled', noPlain);
   document.getElementById('wsPortsPagesNote').style.display = isPages ? 'block' : 'none';
@@ -416,12 +420,12 @@ function collectSettings() {
     leastLoadSampling: document.getElementById('leastLoadSampling').value.trim() || '2',
     leastLoadTimeout: document.getElementById('leastLoadTimeout').value.trim() || '30s',
     chainConfig: document.getElementById('chainConfig').value.trim(),
-    transport: document.getElementById('transport').value === 'xhttp' ? 'xhttp' : 'ws'
+    transport: ['xhttp', 'xhttp-grpc'].includes(document.getElementById('transport').value) ? document.getElementById('transport').value : 'ws'
   };
 }
 
 function collectProtocols() {
-  if (document.getElementById('transport').value === 'xhttp') return { vless: true, trojan: false };
+  if (isXhttpTransport(document.getElementById('transport').value)) return { vless: true, trojan: false };
   return {
     vless: document.getElementById('protoVless').checked,
     trojan: document.getElementById('protoTrojan').checked
@@ -429,7 +433,9 @@ function collectProtocols() {
 }
 
 function updateTransportUi() {
-  const isXhttp = document.getElementById('transport').value === 'xhttp';
+  const transportValue = document.getElementById('transport').value;
+  const isXhttp = isXhttpTransport(transportValue);
+  const isGrpc = transportValue === 'xhttp-grpc';
   const vless = document.getElementById('protoVless');
   const trojan = document.getElementById('protoTrojan');
   if (isXhttp) {
@@ -438,7 +444,16 @@ function updateTransportUi() {
   }
   vless.disabled = isXhttp;
   trojan.disabled = isXhttp;
-  document.getElementById('xhttpNote').style.display = isXhttp ? 'block' : 'none';
+  document.getElementById('xhttpNote').style.display = isXhttp && !isGrpc ? 'block' : 'none';
+  document.getElementById('xhttpGrpcNote').style.display = isGrpc ? 'block' : 'none';
+  document.querySelectorAll('.ptls').forEach(el => {
+    if (isGrpc) {
+      el.checked = el.value === '443';
+      el.disabled = el.value !== '443';
+    } else {
+      el.disabled = false;
+    }
+  });
   updateWsPortsAvailability();
 }
 
@@ -446,7 +461,7 @@ function gen() {
   const token    = document.getElementById('uid').value.trim();
   const password = currentPassword();
   const raw_dom  = document.getElementById('wdom').value.trim();
-  const dom      = raw_dom.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+  let dom        = raw_dom.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
   const raw      = document.getElementById('ips').value.trim();
 
   if (!token)    { toast(t('toast.noToken')); return; }
@@ -461,6 +476,12 @@ function gen() {
   const lanAuthError = validateLanAuth(settings.lanAccess, settings.lanUsername, settings.lanPassword);
   if (lanAuthError) { toast(t(lanAuthError)); return; }
   if (settings.customDomainUsed && !settings.customDomain) { toast(t('toast.enterCustomDomain')); return; }
+  const grpcMode = settings.transport === 'xhttp-grpc';
+  if (grpcMode) {
+    if (!settings.customDomainUsed || !settings.customDomain) { toast(t('toast.xhttpGrpcNeedsCustomDomain')); return; }
+    dom = settings.customDomain;
+    settings.customDomainUsed = false;
+  }
   if (!settings.routingCountries.ir && !settings.routingCountries.cn && !settings.routingCountries.ru) {
     toast(t('toast.selectOneCountry'));
     return;
@@ -486,8 +507,8 @@ function gen() {
 
   if (!ips.length) { toast(t('toast.noIpAfterFilter')); return; }
 
-  const tlsPorts = getChecked('ptls');
-  const wsPorts  = settings.transport === 'xhttp' ? [] : getChecked('pws');
+  const tlsPorts = grpcMode ? ['443'] : getChecked('ptls');
+  const wsPorts  = isXhttpTransport(settings.transport) ? [] : getChecked('pws');
   const fp       = document.getElementById('fpSelect').value;
 
   if (!tlsPorts.length && !wsPorts.length) { toast(t('toast.selectOnePort')); return; }
@@ -566,7 +587,7 @@ function gen() {
       }
 
       const jsonStr = buildJsonConfig(token, password, dom, ips, tlsPorts, wsPorts, fp, settings, protocols);
-      const singboxStr = settings.transport === 'xhttp' ? '' : buildSingboxConfig(token, password, dom, ips, tlsPorts, wsPorts, fp, settings, protocols);
+      const singboxStr = isXhttpTransport(settings.transport) ? '' : buildSingboxConfig(token, password, dom, ips, tlsPorts, wsPorts, fp, settings, protocols);
       const clashStr = buildClashConfig(token, password, dom, ips, tlsPorts, wsPorts, fp, settings, protocols);
 
       document.getElementById('lAll').innerHTML = allC.map((c, i) => row(c, i + 1)).join('');
