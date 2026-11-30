@@ -1,12 +1,14 @@
 import { randomizeCase, resolveSelectedCountries, resolveSelectedBlockRules, resolveSelectedSanctionRules, resolveTcbLabel, resolveLanAuth, resolveLogLevel } from './proxy-utils.js';
 
+export function isXhttpTransport(t) { return t === 'xhttp' || t === 'xhttp-grpc'; }
+export function keepsGrpcHeader(t) { return t === 'xhttp-grpc'; }
+
 export function buildConfig(token, dom, ip, port, security, fp, path, label, echActive, echDns, transport) {
   const h = ip.includes(':') ? `[${ip}]` : ip;
-  const isXhttp = transport === 'xhttp';
-  const params = new URLSearchParams(isXhttp ? {
-    encryption: 'none', security: security, type: 'xhttp',
-    host: dom, path: path, mode: 'stream-one', extra: JSON.stringify({ noGRPCHeader: true })
-  } : {
+  const isXhttp = isXhttpTransport(transport);
+  const xhttpParams = { encryption: 'none', security: security, type: 'xhttp', host: dom, path: path, mode: 'stream-one' };
+  if (isXhttp && !keepsGrpcHeader(transport)) xhttpParams.extra = JSON.stringify({ noGRPCHeader: true });
+  const params = new URLSearchParams(isXhttp ? xhttpParams : {
     encryption: 'none', security: security, type: 'ws',
     host: dom, path: path + '?ed=2560'
   });
@@ -91,8 +93,10 @@ function toFinalMaskArray(raw) {
 
 function buildStreamSettings(dom, path, fp, security, echEnable, echDns, fragEnable, fragPackets, fragLength, fragInterval, fragMaxSplit, outboundSockopt, advTls) {
   const isXhttp = !!(advTls && advTls.isXhttp);
+  const xhttpSettings = { host: dom, path: path, mode: 'stream-one' };
+  if (!(advTls && advTls.grpcHeader)) xhttpSettings.noGRPCHeader = true;
   const streamSettings = isXhttp
-    ? { network: 'xhttp', xhttpSettings: { host: dom, path: path, mode: 'stream-one', noGRPCHeader: true }, sockopt: outboundSockopt }
+    ? { network: 'xhttp', xhttpSettings: xhttpSettings, sockopt: outboundSockopt }
     : { network: 'ws', wsSettings: { host: dom, path: path }, sockopt: outboundSockopt };
   if (security === 'tls') {
     streamSettings.security = 'tls';
@@ -200,7 +204,7 @@ export function buildJsonConfig(token, password, dom, ips, tlsPorts, wsPorts, fp
     leastPingInterval, leastLoadInterval, leastLoadMode, leastLoadSampling, leastLoadTimeout, parsedChain,
     sanctionDnsVal, sanctionBypass, customBypassRules, customBlockRules, customSanctionRules, transport
   } = settings;
-  const isXhttp = transport === 'xhttp';
+  const isXhttp = isXhttpTransport(transport);
 
   const lanAuth = resolveLanAuth(lanAccess, lanUsername, lanPassword);
 
@@ -209,7 +213,7 @@ export function buildJsonConfig(token, password, dom, ips, tlsPorts, wsPorts, fp
     ? { access: 'none', error: 'none', loglevel: 'none' }
     : { access: 'none', loglevel: selectedLogLevel };
 
-  const advTls = { frag2Enable, frag2Packets, frag2Length, frag2Interval, frag2MaxSplit, fpUnsafeXray, cipherSuitesXray, isXhttp };
+  const advTls = { frag2Enable, frag2Packets, frag2Length, frag2Interval, frag2MaxSplit, fpUnsafeXray, cipherSuitesXray, isXhttp, grpcHeader: keepsGrpcHeader(transport) };
 
   const path = isXhttp ? basePath : basePath + '?ed=2560';
   const useVless = isXhttp || !protocols || protocols.vless !== false;
