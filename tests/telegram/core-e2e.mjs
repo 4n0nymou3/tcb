@@ -11,7 +11,7 @@ const coresDir = process.env.CORES_DIR;
 if (!coresDir) { console.log('[SKIP] core-e2e: set CORES_DIR to a folder holding xray/xray and mihomo'); process.exit(0); }
 const xrayBin = path.join(coresDir, 'xray/xray');
 const mihomoBin = path.join(coresDir, 'mihomo');
-const HPORT = 8790, WPORT = 8788, EPORT = 9101, WINSP = 9391;
+const HPORT = 8790, GPORT = 8794, WPORT = 8788, EPORT = 9101, WINSP = 9391;
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tcb-core-e2e-'));
 const procs = [];
 let pass = 0, fail = 0;
@@ -29,9 +29,12 @@ const pin = crypto.createHash('sha256').update(new crypto.X509Certificate(fs.rea
 const generate = (transport) => generateOutputs(async (h) => { h.setVal('wdom', 'x.example'); h.setVal('ips', '104.16.0.1'); h.setVal('transport', transport); });
 const wsOut = await generate('ws');
 const xhOut = await generate('xhttp');
+const grpcOut = await generateOutputs(async (h) => { h.setVal('wdom', 'w.example'); h.setVal('ips', '104.16.0.1'); h.setCk('customDomainUsed', true); h.setVal('customDomainInput', 'x.example'); h.setVal('transport', 'xhttp-grpc'); });
 const wsX = JSON.parse(wsOut.xray);
 const xhX = JSON.parse(xhOut.xray);
 const xhC = JSON.parse(xhOut.clash);
+const grX = JSON.parse(grpcOut.xray);
+const grC = JSON.parse(grpcOut.clash);
 const TOKEN = xhX.outbounds.find((o) => o.protocol === 'vless').settings.vnext[0].users[0].id;
 
 globalThis.fetch = async (u) => { const f = path.join(root, String(u)); return fs.existsSync(f) ? { ok: true, status: 200, text: async () => fs.readFileSync(f, 'utf8') } : { ok: false, status: 404, text: async () => '' }; };
@@ -54,15 +57,23 @@ for (let i = 0; i < 120 && !up; i++) { await sleep(1000); try { up = (await fetc
 check('local workerd serves the built worker', up);
 
 let grpcRejected = 0;
-const h2front = http2.createSecureServer({ key: fs.readFileSync(keyF), cert: fs.readFileSync(crtF), allowHTTP1: false });
-h2front.on('request', (req, res) => {
-  if (/^application\/grpc/i.test(req.headers['content-type'] || '')) { grpcRejected++; res.writeHead(403, { 'content-type': 'text/plain' }); res.end('gRPC is not enabled on this zone'); return; }
-  const up2 = http.request({ host: '127.0.0.1', port: WPORT, method: req.method, path: req.url, headers: { host: 'x.example', 'content-type': req.headers['content-type'] || 'application/octet-stream', 'transfer-encoding': 'chunked' } }, (ur) => { res.writeHead(ur.statusCode, { 'content-type': ur.headers['content-type'], 'cache-control': 'no-store' }); ur.pipe(res); });
-  up2.on('error', () => { try { res.destroy(); } catch (_) {} });
-  req.pipe(up2);
-  res.on('close', () => up2.destroy());
-});
-h2front.listen(HPORT, '127.0.0.1');
+let grpcPassed = 0;
+const makeFront = (port, grpcEnabled) => {
+  const f = http2.createSecureServer({ key: fs.readFileSync(keyF), cert: fs.readFileSync(crtF), allowHTTP1: false });
+  f.on('request', (req, res) => {
+    const isGrpc = /^application\/grpc/i.test(req.headers['content-type'] || '');
+    if (isGrpc && !grpcEnabled) { grpcRejected++; res.writeHead(403, { 'content-type': 'text/plain' }); res.end('gRPC is not enabled on this zone'); return; }
+    if (isGrpc) grpcPassed++;
+    const up2 = http.request({ host: '127.0.0.1', port: WPORT, method: req.method, path: req.url, headers: { host: 'x.example', 'content-type': req.headers['content-type'] || 'application/octet-stream', 'transfer-encoding': 'chunked' } }, (ur) => { res.writeHead(ur.statusCode, { 'content-type': ur.headers['content-type'], 'cache-control': 'no-store' }); ur.pipe(res); });
+    up2.on('error', () => { try { res.destroy(); } catch (_) {} });
+    req.pipe(up2);
+    res.on('close', () => up2.destroy());
+  });
+  f.listen(port, '127.0.0.1');
+  return f;
+};
+const h2front = makeFront(HPORT, false);
+const h2frontGrpc = makeFront(GPORT, true);
 
 const toLocalXray = (src, socks, target, mutate) => {
   const cfg = JSON.parse(JSON.stringify(src));
@@ -82,9 +93,9 @@ const toLocalXray = (src, socks, target, mutate) => {
   cfg.routing.rules = cfg.routing.rules.filter((r) => r.inboundTag?.[0] !== 'dns-in' && !(r.ip || []).includes('geoip:private') && !(r.domain || []).includes('geosite:private'));
   return cfg;
 };
-const toLocalMihomo = (clash, port, mutate) => {
+const toLocalMihomo = (clash, port, mutate, tport = HPORT) => {
   const px = JSON.parse(JSON.stringify(clash.proxies.find((x) => x.network === 'xhttp')));
-  px.server = '127.0.0.1'; px.port = HPORT; px.uuid = TOKEN; px.servername = 'x.example'; px['skip-cert-verify'] = true;
+  px.server = '127.0.0.1'; px.port = tport; px.uuid = TOKEN; px.servername = 'x.example'; px['skip-cert-verify'] = true;
   delete px['dialer-proxy'];
   if (mutate) mutate(px);
   return { 'mixed-port': port, mode: 'global', 'log-level': 'warning', proxies: [px], 'proxy-groups': [{ name: 'GLOBAL', type: 'select', proxies: [px.name] }] };
@@ -100,15 +111,20 @@ const clients = {
   xrayXh: { label: 'xray over XHTTP stream-one (generated config)', proxy: 'socks5h://127.0.0.1:10822', p: startXray('x-xh', toLocalXray(xhX, 10822, { port: HPORT, tls: true })) },
   mihomoXh: { label: 'mihomo over XHTTP stream-one (generated config)', proxy: 'http://127.0.0.1:10823', p: startMihomo('mh-xh', toLocalMihomo(xhC, 10823)) },
   xrayBad: { label: 'xray XHTTP with the gRPC header left on', proxy: 'socks5h://127.0.0.1:10824', p: startXray('x-bad', (() => { const c = toLocalXray(xhX, 10824, { port: HPORT, tls: true }, (o) => { delete o.streamSettings.xhttpSettings.noGRPCHeader; }); c.log = { loglevel: 'info', access: 'none' }; return c; })()) },
+  xrayGrpcOn: { label: 'xray XHTTP with the gRPC header on a gRPC-enabled zone (generated config)', proxy: 'socks5h://127.0.0.1:10826', p: startXray('x-grpc-on', toLocalXray(grX, 10826, { port: GPORT, tls: true })) },
+  mihomoGrpcOn: { label: 'mihomo XHTTP with the gRPC header on a gRPC-enabled zone (generated config)', proxy: 'http://127.0.0.1:10827', p: startMihomo('mh-grpc-on', toLocalMihomo(grC, 10827, null, GPORT)) },
+  xrayGrpcOff: { label: 'xray XHTTP with the gRPC header on a zone without gRPC', proxy: 'socks5h://127.0.0.1:10828', p: startXray('x-grpc-off', toLocalXray(grX, 10828, { port: HPORT, tls: true })) },
   mihomoBad: { label: 'mihomo XHTTP with the gRPC header left on', proxy: 'http://127.0.0.1:10825', p: startMihomo('mh-bad', toLocalMihomo(xhC, 10825, (px) => { delete px['xhttp-opts']['no-grpc-header']; })) }
 };
 await sleep(3500);
 
 const upFile = path.join(tmp, 'up.bin'); fs.writeFileSync(upFile, upBlob);
 const target = `http://127.0.0.1:${EPORT}`;
-for (const k of ['xrayWs', 'xrayXh', 'mihomoXh']) {
+for (const k of ['xrayWs', 'xrayXh', 'mihomoXh', 'xrayGrpcOn', 'mihomoGrpcOn']) {
+  const viaGrpc = k.endsWith('GrpcOn');
   const { label, proxy } = clients[k];
   const before = grpcRejected;
+  const passedBefore = grpcPassed;
   const d = await sh('curl', ['-s', '-m', '40', '-x', proxy, `${target}/big`]);
   check(`${label}: 3 MB download arrives intact`, !d.err && d.out.length === blob.length && sha(d.out) === sha(blob), d.err && d.err.message);
   const u = await sh('curl', ['-s', '-m', '40', '-x', proxy, '--data-binary', '@' + upFile, '-H', 'content-type: application/octet-stream', `${target}/up`]);
@@ -116,10 +132,11 @@ for (const k of ['xrayWs', 'xrayXh', 'mihomoXh']) {
   const rs = await Promise.all(Array.from({ length: 8 }, () => sh('curl', ['-s', '-m', '30', '-x', proxy, `${target}/big`])));
   const ok = rs.filter((r) => !r.err && r.out.length === blob.length).length;
   check(`${label}: 8 parallel connections all complete`, ok === 8, ok + '/8');
-  check(`${label}: not a single request carried a gRPC content type`, grpcRejected === before, `rejected=${grpcRejected - before}`);
+  if (viaGrpc) check(`${label}: the requests really carried the gRPC content type and the zone accepted them`, grpcPassed > passedBefore && grpcRejected === before, `passed=${grpcPassed - passedBefore} rejected=${grpcRejected - before}`);
+  else check(`${label}: not a single request carried a gRPC content type`, grpcRejected === before, `rejected=${grpcRejected - before}`);
 }
 
-for (const k of ['xrayBad', 'mihomoBad']) {
+for (const k of ['xrayBad', 'mihomoBad', 'xrayGrpcOff']) {
   const { label, proxy } = clients[k];
   const before = grpcRejected;
   const d = await sh('curl', ['-s', '-m', '12', '-x', proxy, `${target}/big`]);
@@ -130,7 +147,7 @@ for (const k of ['xrayBad', 'mihomoBad']) {
 check('negative control: xray logs the same error a phone shows (unexpected status 403)', /unexpected status 403/.test(logOf(clients.xrayBad.p)));
 
 for (const { p } of procs) { try { p.kill('SIGKILL'); } catch (_) {} }
-srv.close(); h2front.close();
+srv.close(); h2front.close(); h2frontGrpc.close();
 await sleep(500);
 if (!process.env.KEEP_TMP) fs.rmSync(tmp, { recursive: true, force: true }); else console.log('tmp kept: ' + tmp);
 console.log(`\n${pass}/${pass + fail} core e2e checks passed.`);
