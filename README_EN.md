@@ -26,7 +26,7 @@ Tunnel Config Builder is a web-based tool that lets you build VLESS and Trojan c
 - Support for multiple IPs and domains at once
 - TLS Fingerprint selection from 10 options to bypass DPI
 - WebSocket Path selection
-- Optional, experimental XHTTP transport (`stream-one`, VLESS over TLS) for the link, Xray and Clash/Mihomo outputs, besides the default WebSocket
+- Optional XHTTP transport (`stream-one`, VLESS over TLS, custom domain with gRPC turned on) for the link, Xray and Clash/Mihomo outputs, besides the default WebSocket
 - DNS queries sent to Cloudflare's own resolvers (1.1.1.1, 1.0.0.1 and the security/family variants) are answered by the Worker through DNS over HTTPS instead of a direct connection
 - Fragment settings to counter deep packet inspection filtering
 - Advanced JSON settings: Fake DNS, IPv6, Allow LAN, TCP Fast Open, Log Level, Local DNS, Remote DNS / DoH
@@ -349,14 +349,20 @@ This setting determines which browser or device your client presents itself as d
 
 ### Transport — WebSocket or XHTTP
 
-WebSocket is the default. XHTTP (`stream-one` mode) is optional and experimental, and is only used when you select it yourself.
+WebSocket is the default. XHTTP (`stream-one` mode) is optional and only used when you select it yourself.
 
-- It builds VLESS only and TLS ports only; XHTTP needs HTTP/2 over TLS to pass through Cloudflare.
-- It appears in the links, the Xray JSON and the Clash/Mihomo YAML. The Sing-box core does not support XHTTP, so no Sing-box output is built for it.
-- XHTTP requests are sent without the gRPC header (`application/grpc`), because Cloudflare rejects such requests with a 403 on domains where gRPC is not enabled (including workers.dev). In the links this setting is carried in the `extra` parameter; if your client does not support `extra`, use the Xray JSON output.
+**Requirements for XHTTP (all of them are needed)**
+1. Your own domain is attached to the Worker and proxied in Cloudflare (orange cloud).
+2. In Cloudflare, the **Network** settings of that domain have the **gRPC** option turned on.
+3. In the TCB panel, enable and fill in the "custom domain".
+4. Get the Worker code from the panel again and replace the old one.
+
+No variable, KV or other setting is needed in Cloudflare.
+
+- XHTTP does not work on `workers.dev`: Cloudflare rejects gRPC requests there with a 403, and without the gRPC header it buffers the upload body.
+- Only VLESS and only TLS port 443 are built, and the outputs contain only the custom domain.
+- XHTTP appears in the links, the Xray JSON and the Clash/Mihomo YAML. The Sing-box core does not support XHTTP, so no Sing-box output is built for it.
 - The Xray core shows a deprecation notice for the WebSocket transport and for the Trojan protocol; the notice is not an error and both still work.
-- Cloudflare buffers the body of POST requests that do not carry the gRPC header completely before they reach the Worker, and a live XHTTP connection cannot pass through that; so the plain "XHTTP (stream-one)" option is practically unusable on Cloudflare, especially on workers.dev.
-- The "XHTTP (stream-one) + gRPC" option keeps the gRPC header. It only works on your own domain that is proxied (orange cloud) and has the gRPC option turned on in its Network settings. Only port 443 and only VLESS are built, and the outputs contain only the custom domain. It does not work on workers.dev, because Cloudflare rejects gRPC requests there with a 403.
 - For troubleshooting you can open the panel with `?debug=1` at the end of its address; the Worker code you get from it then writes one summary line per XHTTP request to the Cloudflare log (without the token, domain or IP).
 - Cloudflare limit: the maximum size of a request body that reaches a Worker depends on the plan of the domain (Free and Pro: 100 MB, Business: 200 MB). In XHTTP mode the data you send (upload) is the body of that request, so a very large upload on a single connection may be cut. This limit does not apply to the response (download); Cloudflare sets no size limit on response bodies.
 
