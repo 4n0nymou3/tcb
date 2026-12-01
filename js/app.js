@@ -1,5 +1,5 @@
 import { buildWorker, buildWorkerZip } from './worker-builder.js';
-import { buildConfig, buildTrojanConfig, buildJsonConfig, isXhttpTransport } from './config-builder.js';
+import { buildConfig, buildTrojanConfig, buildJsonConfig } from './config-builder.js';
 import { buildSingboxConfig } from './singbox-builder.js';
 import { buildClashConfig } from './clash-builder.js';
 import { parseChainConfig } from './chain-parser.js';
@@ -246,7 +246,7 @@ async function dlTelegram() {
 
 function updateWsPortsAvailability() {
   const isPages = deployTarget === 'pages';
-  const isXhttp = isXhttpTransport(document.getElementById('transport').value);
+  const isXhttp = document.getElementById('transport').value === 'xhttp';
   const noPlain = isPages || isXhttp;
   document.getElementById('wsPortsRow').classList.toggle('disabled', noPlain);
   document.getElementById('wsPortsPagesNote').style.display = isPages ? 'block' : 'none';
@@ -420,12 +420,12 @@ function collectSettings() {
     leastLoadSampling: document.getElementById('leastLoadSampling').value.trim() || '2',
     leastLoadTimeout: document.getElementById('leastLoadTimeout').value.trim() || '30s',
     chainConfig: document.getElementById('chainConfig').value.trim(),
-    transport: ['xhttp', 'xhttp-grpc'].includes(document.getElementById('transport').value) ? document.getElementById('transport').value : 'ws'
+    transport: document.getElementById('transport').value === 'xhttp' ? 'xhttp' : 'ws'
   };
 }
 
 function collectProtocols() {
-  if (isXhttpTransport(document.getElementById('transport').value)) return { vless: true, trojan: false };
+  if (document.getElementById('transport').value === 'xhttp') return { vless: true, trojan: false };
   return {
     vless: document.getElementById('protoVless').checked,
     trojan: document.getElementById('protoTrojan').checked
@@ -433,9 +433,7 @@ function collectProtocols() {
 }
 
 function updateTransportUi() {
-  const transportValue = document.getElementById('transport').value;
-  const isXhttp = isXhttpTransport(transportValue);
-  const isGrpc = transportValue === 'xhttp-grpc';
+  const isXhttp = document.getElementById('transport').value === 'xhttp';
   const vless = document.getElementById('protoVless');
   const trojan = document.getElementById('protoTrojan');
   if (isXhttp) {
@@ -444,10 +442,9 @@ function updateTransportUi() {
   }
   vless.disabled = isXhttp;
   trojan.disabled = isXhttp;
-  document.getElementById('xhttpNote').style.display = isXhttp && !isGrpc ? 'block' : 'none';
-  document.getElementById('xhttpGrpcNote').style.display = isGrpc ? 'block' : 'none';
+  document.getElementById('xhttpNote').style.display = isXhttp ? 'block' : 'none';
   document.querySelectorAll('.ptls').forEach(el => {
-    if (isGrpc) {
+    if (isXhttp) {
       el.checked = el.value === '443';
       el.disabled = el.value !== '443';
     } else {
@@ -476,9 +473,9 @@ function gen() {
   const lanAuthError = validateLanAuth(settings.lanAccess, settings.lanUsername, settings.lanPassword);
   if (lanAuthError) { toast(t(lanAuthError)); return; }
   if (settings.customDomainUsed && !settings.customDomain) { toast(t('toast.enterCustomDomain')); return; }
-  const grpcMode = settings.transport === 'xhttp-grpc';
+  const grpcMode = settings.transport === 'xhttp';
   if (grpcMode) {
-    if (!settings.customDomainUsed || !settings.customDomain) { toast(t('toast.xhttpGrpcNeedsCustomDomain')); return; }
+    if (!settings.customDomainUsed || !settings.customDomain) { toast(t('toast.xhttpNeedsCustomDomain')); return; }
     dom = settings.customDomain;
     settings.customDomainUsed = false;
   }
@@ -508,7 +505,7 @@ function gen() {
   if (!ips.length) { toast(t('toast.noIpAfterFilter')); return; }
 
   const tlsPorts = grpcMode ? ['443'] : getChecked('ptls');
-  const wsPorts  = isXhttpTransport(settings.transport) ? [] : getChecked('pws');
+  const wsPorts  = settings.transport === 'xhttp' ? [] : getChecked('pws');
   const fp       = document.getElementById('fpSelect').value;
 
   if (!tlsPorts.length && !wsPorts.length) { toast(t('toast.selectOnePort')); return; }
@@ -587,7 +584,7 @@ function gen() {
       }
 
       const jsonStr = buildJsonConfig(token, password, dom, ips, tlsPorts, wsPorts, fp, settings, protocols);
-      const singboxStr = isXhttpTransport(settings.transport) ? '' : buildSingboxConfig(token, password, dom, ips, tlsPorts, wsPorts, fp, settings, protocols);
+      const singboxStr = settings.transport === 'xhttp' ? '' : buildSingboxConfig(token, password, dom, ips, tlsPorts, wsPorts, fp, settings, protocols);
       const clashStr = buildClashConfig(token, password, dom, ips, tlsPorts, wsPorts, fp, settings, protocols);
 
       document.getElementById('lAll').innerHTML = allC.map((c, i) => row(c, i + 1)).join('');
