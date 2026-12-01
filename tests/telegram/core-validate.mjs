@@ -39,10 +39,10 @@ const scenarios = {
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tcb-core-'));
 const outputs = [];
-const grpcScenarios = ['custom_domain', 'fragment_custom_domain', 'kitchen_sink'];
-for (const transport of ['ws', 'xhttp', 'xhttp-grpc']) {
+const xhttpScenarios = ['custom_domain', 'fragment_custom_domain', 'kitchen_sink'];
+for (const transport of ['ws', 'xhttp']) {
   for (const [name, fn] of Object.entries(scenarios)) {
-    if (transport === 'xhttp-grpc' && !grpcScenarios.includes(name)) continue;
+    if (transport === 'xhttp' && !xhttpScenarios.includes(name)) continue;
     const h = await boot();
     common(h);
     h.setVal('transport', transport);
@@ -68,18 +68,12 @@ for (const o of outputs) {
   if (o.transport === 'ws') {
     check(`${o.label}: xray ws uses the independent host field`, proxyOuts.every((b) => b.streamSettings.network === 'ws' && b.streamSettings.wsSettings.host && !b.streamSettings.wsSettings.headers));
     check(`${o.label}: sing-box output is present`, o.sing.length > 0 && !!JSON.parse(o.sing).outbounds);
-  } else if (o.transport === 'xhttp') {
-    check(`${o.label}: xray outbounds are VLESS over xhttp stream-one with h2 and no gRPC content type`, proxyOuts.length > 0 && proxyOuts.every((b) => b.protocol === 'vless' && b.streamSettings.network === 'xhttp' && b.streamSettings.xhttpSettings.mode === 'stream-one' && b.streamSettings.xhttpSettings.noGRPCHeader === true && b.streamSettings.xhttpSettings.host && b.streamSettings.tlsSettings.alpn.length === 1 && b.streamSettings.tlsSettings.alpn[0] === 'h2' && !b.streamSettings.wsSettings && !b.streamSettings.xhttpSettings.path.includes('?ed=')));
-    check(`${o.label}: clash proxies are VLESS xhttp with h2, no gRPC header and no ws options`, clashProxies.length > 0 && clashProxies.every((p) => p.type === 'vless' && p.network === 'xhttp' && p['xhttp-opts'].mode === 'stream-one' && p['xhttp-opts']['no-grpc-header'] === true && p['xhttp-opts'].host && !p['ws-opts'] && p.alpn.length === 1 && p.alpn[0] === 'h2' && p.tls === true));
-    check(`${o.label}: sing-box output is withheld and a notice is shown`, o.sing === '' && o.singShown.length > 20 && !o.singShown.includes('"outbounds"'));
-    const linkLines = o.links.split('\n').filter(Boolean);
-    check(`${o.label}: share links are vless xhttp stream-one TLS links whose extra turns the gRPC header off`, linkLines.length > 0 && linkLines.every((l) => l.startsWith('vless://') && /type=xhttp/.test(l) && /mode=stream-one/.test(l) && /alpn=h2/.test(l) && /security=tls/.test(l) && !/ed=2560/.test(l) && JSON.stringify(JSON.parse(new URL(l.replace('vless://', 'http://')).searchParams.get('extra'))) === '{"noGRPCHeader":true}'));
   } else {
-    check(`${o.label}: xray outbounds are VLESS over xhttp stream-one with h2, keeping the gRPC header, on the custom domain and port 443 only`, proxyOuts.length > 0 && proxyOuts.every((b) => b.protocol === 'vless' && b.streamSettings.network === 'xhttp' && b.streamSettings.xhttpSettings.mode === 'stream-one' && !('noGRPCHeader' in b.streamSettings.xhttpSettings) && b.streamSettings.xhttpSettings.host === 'my.example.com' && b.settings.vnext[0].port === 443 && b.streamSettings.tlsSettings.alpn.length === 1 && b.streamSettings.tlsSettings.alpn[0] === 'h2' && !b.streamSettings.wsSettings));
-    check(`${o.label}: clash proxies are VLESS xhttp on the custom domain, port 443, without a no-grpc-header override`, clashProxies.length > 0 && clashProxies.every((p) => p.type === 'vless' && p.network === 'xhttp' && p['xhttp-opts'].host === 'my.example.com' && !('no-grpc-header' in p['xhttp-opts']) && p.port === 443 && p.alpn[0] === 'h2' && !p['ws-opts']));
+    check(`${o.label}: xray outbounds are VLESS over xhttp stream-one with h2, on the custom domain and port 443 only, with the default gRPC header kept`, proxyOuts.length > 0 && proxyOuts.every((b) => b.protocol === 'vless' && b.streamSettings.network === 'xhttp' && b.streamSettings.xhttpSettings.mode === 'stream-one' && !('noGRPCHeader' in b.streamSettings.xhttpSettings) && b.streamSettings.xhttpSettings.host === 'my.example.com' && b.settings.vnext[0].port === 443 && b.streamSettings.tlsSettings.alpn.length === 1 && b.streamSettings.tlsSettings.alpn[0] === 'h2' && !b.streamSettings.wsSettings));
+    check(`${o.label}: clash proxies are VLESS xhttp on the custom domain and port 443, with the default gRPC header kept`, clashProxies.length > 0 && clashProxies.every((p) => p.type === 'vless' && p.network === 'xhttp' && p['xhttp-opts'].host === 'my.example.com' && !('no-grpc-header' in p['xhttp-opts']) && p.port === 443 && p.alpn[0] === 'h2' && !p['ws-opts']));
     check(`${o.label}: sing-box output is withheld and a notice is shown`, o.sing === '' && o.singShown.length > 20 && !o.singShown.includes('"outbounds"'));
     const linkLines = o.links.split('\n').filter(Boolean);
-    check(`${o.label}: share links are plain vless xhttp links on the custom domain with no extra parameter`, linkLines.length > 0 && linkLines.every((l) => { const u = new URL(l.replace('vless://', 'http://')); return l.startsWith('vless://') && u.port === '443' && u.searchParams.get('type') === 'xhttp' && u.searchParams.get('host') === 'my.example.com' && !u.searchParams.has('extra') && u.searchParams.get('alpn') === 'h2'; }));
+    check(`${o.label}: share links are vless xhttp links on the custom domain, port 443, with no extra parameter`, linkLines.length > 0 && linkLines.every((l) => { const u = new URL(l.replace('vless://', 'http://')); return l.startsWith('vless://') && u.port === '443' && u.searchParams.get('type') === 'xhttp' && u.searchParams.get('host') === 'my.example.com' && !u.searchParams.has('extra') && u.searchParams.get('alpn') === 'h2'; }));
   }
 }
 
