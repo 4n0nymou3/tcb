@@ -44,11 +44,6 @@ function concat(...parts) {
   }
   return out;
 }
-async function mintToken(kind, signingKeyBytes) {
-  const nonce = new Uint8Array(16);
-  globalThis.crypto.getRandomValues(nonce);
-  return mintTokenWithNonce(kind, nonce, signingKeyBytes);
-}
 async function mintTokenWithNonce(kind, nonce, signingKeyBytes) {
   if (nonce.length !== 16) throw new RangeError("nonce must be 16 bytes");
   const mac = await hmacTruncated16(signingKeyBytes, kind, nonce);
@@ -74,20 +69,9 @@ function bytesToHex(bytes) {
   for (const b of bytes) out += b.toString(16).padStart(2, "0");
   return out;
 }
-class StaticSigningKeyProvider {
-  constructor(keyBytes) {
-    if (keyBytes.length !== 32) throw new RangeError("signing key must be 32 bytes");
-    this._key = keyBytes;
-  }
-  async getKey() {
-    return this._key;
-  }
-}
 export {
   MalformedTokenError,
-  StaticSigningKeyProvider,
   TOKEN_KIND,
-  mintToken,
   mintTokenWithNonce,
   verifyToken
 };
