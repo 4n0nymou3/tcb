@@ -76,7 +76,6 @@ export function installRuntimeFakes() {
 }
 
 export async function loadWorker(src, tag) {
-  const stub = "const __connect = (o) => globalThis.__tcbConnect(o);";
   const imp = src.match(/import\s*\{\s*connect as (\w+)\s*\}\s*from\s*['"]cloudflare:sockets['"];?/);
   if (!imp) throw new Error('socket import not found');
   const code = src.replace(imp[0], `const ${imp[1]} = (o) => globalThis.__tcbConnect(o);`) + `\n//${tag}-${Math.random()}`;
@@ -120,9 +119,8 @@ export async function readUntilDone(res, ms = 2000) {
 }
 
 export function splitAnswers(data, hasHeader = true) {
-  let i = 0;
   const header = hasHeader ? data.slice(0, 2) : new Uint8Array(0);
-  i = header.length;
+  let i = header.length;
   const answers = [];
   let clean = true;
   while (i < data.length) {
