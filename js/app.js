@@ -281,7 +281,7 @@ function switchDeployTab(target) {
   document.getElementById('g3-desc-worker').style.display = isPages ? 'none' : 'block';
   document.getElementById('g3-desc-pages').style.display = isPages ? 'block' : 'none';
   document.getElementById('workerFname').textContent = isPages ? '_worker.js' : 'worker.js';
-  updateWsPortsAvailability();
+  updateTransportUi();
   updateTelegramUi();
 }
 
@@ -432,8 +432,35 @@ function collectProtocols() {
   };
 }
 
+let xhttpActive = false;
+let xhttpSnapshot = null;
+
+function captureTransportState() {
+  return {
+    vless: document.getElementById('protoVless').checked,
+    trojan: document.getElementById('protoTrojan').checked,
+    tls: Array.from(document.querySelectorAll('.ptls')).map(el => el.checked),
+    ws: Array.from(document.querySelectorAll('.pws')).map(el => el.checked)
+  };
+}
+
+function restoreTransportState(s) {
+  document.getElementById('protoVless').checked = s.vless;
+  document.getElementById('protoTrojan').checked = s.trojan;
+  document.querySelectorAll('.ptls').forEach((el, i) => { el.checked = !!s.tls[i]; });
+  document.querySelectorAll('.pws').forEach((el, i) => { el.checked = !!s.ws[i]; });
+}
+
 function updateTransportUi() {
-  const isXhttp = document.getElementById('transport').value === 'xhttp';
+  const select = document.getElementById('transport');
+  const isPages = deployTarget === 'pages';
+  document.getElementById('optXhttp').disabled = isPages;
+  if (isPages && select.value === 'xhttp') select.value = 'ws';
+  const isXhttp = select.value === 'xhttp';
+  if (isXhttp && !xhttpActive) xhttpSnapshot = captureTransportState();
+  if (!isXhttp && xhttpActive && xhttpSnapshot) restoreTransportState(xhttpSnapshot);
+  if (!isXhttp) xhttpSnapshot = null;
+  xhttpActive = isXhttp;
   const vless = document.getElementById('protoVless');
   const trojan = document.getElementById('protoTrojan');
   if (isXhttp) {
@@ -442,15 +469,17 @@ function updateTransportUi() {
   }
   vless.disabled = isXhttp;
   trojan.disabled = isXhttp;
-  document.getElementById('xhttpNote').style.display = isXhttp ? 'block' : 'none';
   document.querySelectorAll('.ptls').forEach(el => {
-    if (isXhttp) {
-      el.checked = el.value === '443';
-      el.disabled = el.value !== '443';
-    } else {
-      el.disabled = false;
-    }
+    if (isXhttp) el.checked = el.value === '443';
+    el.disabled = isXhttp;
   });
+  document.getElementById('xhttpNote').style.display = isXhttp ? 'block' : 'none';
+  document.getElementById('xhttpPagesNote').style.display = isPages ? 'block' : 'none';
+  document.getElementById('protocolChoiceNote').style.display = isXhttp ? 'none' : 'block';
+  document.getElementById('portAdviceBox').style.display = isXhttp ? 'none' : 'flex';
+  const pathLabel = document.getElementById('pathLabel');
+  pathLabel.setAttribute('data-i18n', isXhttp ? 'lbl.xhttpPath' : 'lbl.wsPath');
+  pathLabel.textContent = t(isXhttp ? 'lbl.xhttpPath' : 'lbl.wsPath');
   updateWsPortsAvailability();
 }
 
@@ -748,6 +777,7 @@ function resetAll() {
   toggleFrag2();
   toggleEch();
   toggleLanAuth();
+  xhttpSnapshot = null;
   switchDeployTab('worker');
   updateCustomDomainField();
   updateTransportUi();
@@ -819,6 +849,7 @@ function importSettings(file) {
       return;
     }
     const restoredTarget = applyImportedSettings(parsed);
+    xhttpSnapshot = null;
     switchDeployTab(restoredTarget);
     updateTransportUi();
     updateCustomDomainField();
