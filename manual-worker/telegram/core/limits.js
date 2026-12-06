@@ -31,18 +31,6 @@ const GLOBAL_LIMITS = Object.freeze({
   carrierReconnectGraceMs: 2 * 60 * 1e3,
   bootstrapLifetimeMs: 2 * 60 * 1e3
 });
-function resolveProfileLimits(profileOverrides = {}) {
-  const resolved = { ...GLOBAL_LIMITS };
-  for (const [k, v] of Object.entries(profileOverrides)) {
-    if (!(k in GLOBAL_LIMITS)) throw new Error(`unknown limit key: ${k}`);
-    if (v > GLOBAL_LIMITS[k]) {
-      throw new Error(`profile override for ${k} (${v}) exceeds global ceiling (${GLOBAL_LIMITS[k]}) - overrides may only lower a limit`);
-    }
-    resolved[k] = v;
-  }
-  return Object.freeze(resolved);
-}
 export {
-  GLOBAL_LIMITS,
-  resolveProfileLimits
+  GLOBAL_LIMITS
 };
