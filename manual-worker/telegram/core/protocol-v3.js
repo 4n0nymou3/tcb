@@ -142,16 +142,6 @@ function encodeWindow(streamId, delta) {
   validatePayloadShape(FRAME.WINDOW, streamId, payload);
   return u8(encHeader(FRAME.WINDOW, streamId, 4), payload);
 }
-function encodePing(token = new Uint8Array(0)) {
-  return u8(encHeader(FRAME.PING, 0, token.length), token);
-}
-function encodePong(token = new Uint8Array(0)) {
-  return u8(encHeader(FRAME.PONG, 0, token.length), token);
-}
-function encodeBye(reason = new Uint8Array(0)) {
-  validatePayloadShape(FRAME.BYE, 0, reason);
-  return u8(encHeader(FRAME.BYE, 0, reason.length), reason);
-}
 class FrameDecoder {
   constructor(role) {
     if (role !== "relay-inbound" && role !== "client-inbound") {
@@ -188,13 +178,10 @@ export {
   MAX_PAYLOAD,
   MAX_RELAY_DATA_CHUNK,
   MalformedFrameError,
-  encodeBye,
   encodeClose,
   encodeData,
   encodeHello,
   encodeOpen,
-  encodePing,
-  encodePong,
   encodeWelcome,
   encodeWindow
 };
