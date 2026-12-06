@@ -761,5 +761,49 @@ check('version: no current-version reference to v7.1 remains in the panel, scrip
 check('version: the app version and the settings schema are independent numbers', versionBadge[1] === 'v7.3' && payload.schemaVersion === 9 && roundLog.schemaVersion === 9 && String(roundLog.schemaVersion) !== versionBadge[1].slice(1));
 check('i18n: the new label key exists in both languages', 'lbl.logLevel' in translations.fa && 'lbl.logLevel' in translations.en);
 
+
+w.confirm = () => true;
+const tlsBoxes = () => Array.from(w.document.querySelectorAll('.ptls'));
+const wsBoxes = () => Array.from(w.document.querySelectorAll('.pws'));
+const show = (id) => $(id).style.display !== 'none';
+const pickTransport = (v) => { $('transport').value = v; $('transport').dispatchEvent(new w.Event('change', { bubbles: true })); };
+click('tab-worker');
+pickTransport('ws');
+setCk('protoVless', true);
+setCk('protoTrojan', true);
+for (const b of tlsBoxes()) { b.checked = ['443', '8443', '2053'].includes(b.value); b.dispatchEvent(new w.Event('change', { bubbles: true })); }
+wsBoxes()[0].checked = true;
+
+pickTransport('xhttp');
+check('xhttp ui: every TLS port box is disabled, including 443', tlsBoxes().every((b) => b.disabled));
+check('xhttp ui: only 443 stays ticked', tlsBoxes().filter((b) => b.checked).map((b) => b.value).join() === '443');
+check('xhttp ui: VLESS is ticked and locked, Trojan is unticked and locked', $('protoVless').checked && $('protoVless').disabled && !$('protoTrojan').checked && $('protoTrojan').disabled);
+check('xhttp ui: non-TLS ports are cleared', wsBoxes().every((b) => !b.checked));
+check('xhttp ui: the generic protocol hint and the multi-port advice are hidden, the XHTTP note is shown', !show('protocolChoiceNote') && $('portAdviceBox').style.display === 'none' && show('xhttpNote'));
+check('xhttp ui: the path label switches to the XHTTP wording', $('pathLabel').getAttribute('data-i18n') === 'lbl.xhttpPath' && $('pathLabel').textContent.includes('XHTTP'));
+
+pickTransport('ws');
+check('ws ui: all TLS port boxes are enabled again', tlsBoxes().every((b) => !b.disabled));
+check('ws ui: the TLS ports ticked before XHTTP are restored', tlsBoxes().filter((b) => b.checked).map((b) => b.value).join() === '443,8443,2053');
+check('ws ui: Trojan is enabled and ticked as before, the WebSocket port is restored', !$('protoTrojan').disabled && $('protoTrojan').checked && !$('protoVless').disabled && wsBoxes()[0].checked);
+check('ws ui: hints and the path label return', show('protocolChoiceNote') && $('portAdviceBox').style.display !== 'none' && !show('xhttpNote') && $('pathLabel').getAttribute('data-i18n') === 'lbl.wsPath');
+
+pickTransport('xhttp');
+click('tab-pages');
+check('pages ui: XHTTP is switched off and its option disabled', $('transport').value === 'ws' && $('optXhttp').disabled && show('xhttpPagesNote') && tlsBoxes().every((b) => !b.disabled));
+click('tab-worker');
+check('worker ui: the XHTTP option is available again and the Pages note is hidden', !$('optXhttp').disabled && !show('xhttpPagesNote'));
+
+setCk('protoTrojan', true);
+for (const b of tlsBoxes()) { b.checked = ['443', '2083'].includes(b.value); b.dispatchEvent(new w.Event('change', { bubbles: true })); }
+pickTransport('xhttp');
+click('btn-reset-all');
+await sleep(300);
+check('reset while XHTTP is active: transport, protocols and ports return to the defaults, nothing stale is restored', $('transport').value === 'ws' && !$('protoTrojan').checked && $('protoVless').checked && !$('protoVless').disabled && !$('protoTrojan').disabled && tlsBoxes().every((b) => !b.disabled) && tlsBoxes().filter((b) => b.checked).map((b) => b.value).join() === '443');
+
+const cssText = fs.readFileSync(path.join(root, 'css/style.css'), 'utf8');
+check('css: an unticked disabled port or protocol box is dimmed like the non-TLS ports', /\.ck-lbl:has\(input:disabled:not\(:checked\)\)\{opacity:\.35\}/.test(cssText) && /\.port-row\.disabled[^{]*\{opacity:\.35;pointer-events:none\}/.test(cssText));
+check('css: a ticked disabled box keeps the active look and shows no hover effect or pointer cursor', /\.ck-lbl:has\(input:checked:disabled\)/.test(cssText) && /\.ck-lbl:has\(input:disabled\)\{cursor:default\}/.test(cssText));
+
 console.log(`\n${pass}/${pass + fail} ui checks passed.`);
 process.exit(fail ? 1 : 0);
