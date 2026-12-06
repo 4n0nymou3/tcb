@@ -1,6 +1,6 @@
 import {
   sources, TOKEN, installFakeTimers, installRuntimeFakes, loadWorker, makeDoh, makeCheck, bodyController, readUntilDone, splitAnswers,
-  vlessHeader, dnsQuery, frame, cat, queryId, okAnswer, answerFor, sleep, RealResponse
+  vlessHeader, dnsQuery, frame, cat, queryId, okAnswer, sleep, RealResponse
 } from './worker-harness.mjs';
 
 const { s, check } = makeCheck();
