@@ -240,11 +240,12 @@
         <label class="mb-9" for="transport" data-i18n="lbl.transport">نوع انتقال (Transport)</label>
         <select id="transport">
           <option value="ws" selected>WebSocket</option>
-          <option value="xhttp">XHTTP (stream-one)</option>
+          <option value="xhttp" id="optXhttp">XHTTP (stream-one)</option>
         </select>
       </div>
+      <p class="hint mt-8" id="xhttpPagesNote" style="display:none" data-i18n="hint.xhttpPagesDisabled">گزینه‌ی XHTTP فقط برای Worker با دامنه‌ی شخصی در دسترس است و روی Pages پشتیبانی نمی‌شود.</p>
       <p class="hint mt-8" id="xhttpNote" style="display:none" data-i18n="hint.xhttp">حالت XHTTP فقط روی دامنه‌ی شخصی کار می‌کند که پروکسی‌شده (ابر نارنجی) باشد و گزینه‌ی gRPC در بخش Network آن روشن شده باشد؛ روی workers.dev کار نمی‌کند. فقط VLESS و فقط پورت 443 ساخته می‌شود، خروجی‌ها فقط دامنه‌ی شخصی را دارند و فقط در لینک، Xray و Clash/Mihomo ظاهر می‌شوند؛ Sing-box از XHTTP پشتیبانی نمی‌کند.</p>
-      <p class="hint mt-8" data-i18n="hint.protocolChoice">می‌توانید فقط VLESS، فقط Trojan یا هر دو را همزمان فعال کنید — تمام کانفیگ‌های Link و فایل‌های JSON/YAML بر اساس همین انتخاب ساخته می‌شوند.</p>
+      <p class="hint mt-8" id="protocolChoiceNote" data-i18n="hint.protocolChoice">می‌توانید فقط VLESS، فقط Trojan یا هر دو را همزمان فعال کنید — تمام کانفیگ‌های Link و فایل‌های JSON/YAML بر اساس همین انتخاب ساخته می‌شوند.</p>
     </div>
 
     <div class="fg mt-14 settings-box">
@@ -277,7 +278,7 @@
       <p class="hint" id="wsPortsPagesNote" style="display:none" data-i18n="hint.wsPortsPagesDisabled">کانفیگ‌های بدون TLS اصلاً روی Cloudflare Pages پشتیبانی نمی‌شوند (این یک محدودیت دائمی خود Cloudflare است، نه TCB) — برای استفاده از این پورت‌ها باید تب Worker را انتخاب کنید.</p>
       </div>
 
-      <div class="alert ao mt-14 mb-0">
+      <div class="alert ao mt-14 mb-0" id="portAdviceBox">
       <span class="aico">ℹ</span>
       <div data-i18n="alert.portCombo">هر ترکیب پورت یک کانفیگ مجزاست. با انتخاب بیشتر، کانفیگ‌های متنوع‌تری برای دور زدن فیلترینگ هوشمند ساخته می‌شه. پیشنهاد: ابتدا فقط پورت 443 را تست کنید و اگر کار نکرد پورت‌های دیگر را هم فعال کنید.</div>
       </div>
@@ -299,7 +300,7 @@
       </div>
 
       <div class="fg mt-10 mb-0">
-      <label class="mb-9" for="pathSelect" data-i18n="lbl.wsPath">مسیر WebSocket Path</label>
+      <label class="mb-9" for="pathSelect" id="pathLabel" data-i18n="lbl.wsPath">مسیر WebSocket Path</label>
       <select id="pathSelect">
         <option value="/proxy">/proxy</option>
         <option value="/v2ray">/v2ray</option>
