@@ -253,9 +253,10 @@ function updateWsPortsAvailability() {
   document.getElementById('wsPortsXhttpNote').style.display = isXhttp && !isPages ? 'block' : 'none';
   document.getElementById('wsPortsXrayNote').style.display = noPlain ? 'none' : 'block';
   document.getElementById('customDomainRow').style.display = isPages ? 'none' : 'flex';
-  if (noPlain) {
-    document.querySelectorAll('.pws').forEach(el => { el.checked = false; });
-  }
+  document.querySelectorAll('.pws').forEach(el => {
+    el.disabled = noPlain;
+    if (noPlain) el.checked = false;
+  });
   if (isPages) {
     document.getElementById('customDomainUsed').checked = false;
     updateCustomDomainField();
