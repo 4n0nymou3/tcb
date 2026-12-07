@@ -167,7 +167,8 @@ input:not([type=checkbox]):not([type=file]),select{min-height:38px}
 textarea{min-height:140px;resize:vertical;line-height:1.9}
 .cs-textarea{min-height:64px;line-height:1.7}
 .sub-divider{border-top:1px solid var(--border2);margin-top:14px;padding-top:13px;transition:opacity .2s}
-.sub-divider.disabled,.port-row.disabled,#customDomainInputWrap.disabled,.frag-grid.disabled,.ech-field.disabled{opacity:.35;pointer-events:none}
+.sub-divider.disabled,#customDomainInputWrap.disabled,.frag-grid.disabled,.ech-field.disabled{opacity:.35;pointer-events:none}
+.port-row.disabled{pointer-events:none}
 .sub-box-lbl{font-size:12px}
 select{appearance:none;-webkit-appearance:none;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%238b949e' d='M0 0l5 6 5-6z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:30px;padding-left:12px}
 select option{background:var(--card);color:var(--text)}
@@ -278,9 +279,11 @@ select option{background:var(--card);color:var(--text)}
 .ck-lbl:has(input:checked){background:var(--gb);border-color:rgba(88,166,255,.4);color:var(--blue)}
 .ck-lbl:has(input:disabled){cursor:default}
 .ck-lbl:has(input:disabled):hover{border-color:var(--border);color:var(--text)}
-.ck-lbl:has(input:checked:disabled),.ck-lbl:has(input:checked:disabled):hover{border-color:rgba(88,166,255,.4);color:var(--blue)}
-.ck-lbl:has(input:disabled:not(:checked)){opacity:.35}
+.ck-lbl:has(input:checked:disabled),.ck-lbl:has(input:checked:disabled):hover{background:var(--gb);border-color:rgba(88,166,255,.4);color:var(--blue)}
+.ck-lbl:has(input:disabled:not(:checked)){opacity:.35;background:var(--bg);border-color:var(--border);color:var(--muted)}
+.ck-lbl:has(input:disabled:not(:checked)):hover{border-color:var(--border);color:var(--muted)}
 .ck-lbl input[type=checkbox]:disabled{cursor:default}
+.ck-lbl input[type=checkbox]:disabled:checked{accent-color:var(--blue);opacity:1}
 
 .ck-lbl-wide{
   display:flex;align-items:flex-start;gap:7px;
