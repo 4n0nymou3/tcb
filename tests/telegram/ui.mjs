@@ -778,32 +778,33 @@ pickTransport('xhttp');
 check('xhttp ui: every TLS port box is disabled, including 443', tlsBoxes().every((b) => b.disabled));
 check('xhttp ui: only 443 stays ticked', tlsBoxes().filter((b) => b.checked).map((b) => b.value).join() === '443');
 check('xhttp ui: VLESS is ticked and locked, Trojan is unticked and locked', $('protoVless').checked && $('protoVless').disabled && !$('protoTrojan').checked && $('protoTrojan').disabled);
-check('xhttp ui: non-TLS ports are cleared', wsBoxes().every((b) => !b.checked));
+check('xhttp ui: non-TLS ports are disabled and cleared', wsBoxes().every((b) => b.disabled && !b.checked));
 check('xhttp ui: the generic protocol hint and the multi-port advice are hidden, the XHTTP note is shown', !show('protocolChoiceNote') && $('portAdviceBox').style.display === 'none' && show('xhttpNote'));
 check('xhttp ui: the path label switches to the XHTTP wording', $('pathLabel').getAttribute('data-i18n') === 'lbl.xhttpPath' && $('pathLabel').textContent.includes('XHTTP'));
 
 pickTransport('ws');
 check('ws ui: all TLS port boxes are enabled again', tlsBoxes().every((b) => !b.disabled));
 check('ws ui: the TLS ports ticked before XHTTP are restored', tlsBoxes().filter((b) => b.checked).map((b) => b.value).join() === '443,8443,2053');
-check('ws ui: Trojan is enabled and ticked as before, the WebSocket port is restored', !$('protoTrojan').disabled && $('protoTrojan').checked && !$('protoVless').disabled && wsBoxes()[0].checked);
+check('ws ui: Trojan is enabled and ticked as before, the WebSocket port is restored', !$('protoTrojan').disabled && $('protoTrojan').checked && !$('protoVless').disabled && wsBoxes().every((b) => !b.disabled) && wsBoxes()[0].checked);
 check('ws ui: hints and the path label return', show('protocolChoiceNote') && $('portAdviceBox').style.display !== 'none' && !show('xhttpNote') && $('pathLabel').getAttribute('data-i18n') === 'lbl.wsPath');
 
 pickTransport('xhttp');
 click('tab-pages');
-check('pages ui: XHTTP is switched off and its option disabled', $('transport').value === 'ws' && $('optXhttp').disabled && show('xhttpPagesNote') && tlsBoxes().every((b) => !b.disabled));
+check('pages ui: XHTTP is switched off and its option disabled', $('transport').value === 'ws' && $('optXhttp').disabled && show('xhttpPagesNote') && tlsBoxes().every((b) => !b.disabled) && wsBoxes().every((b) => b.disabled));
 click('tab-worker');
-check('worker ui: the XHTTP option is available again and the Pages note is hidden', !$('optXhttp').disabled && !show('xhttpPagesNote'));
+check('worker ui: the XHTTP option is available again and the Pages note is hidden', !$('optXhttp').disabled && !show('xhttpPagesNote') && wsBoxes().every((b) => !b.disabled));
 
 setCk('protoTrojan', true);
 for (const b of tlsBoxes()) { b.checked = ['443', '2083'].includes(b.value); b.dispatchEvent(new w.Event('change', { bubbles: true })); }
 pickTransport('xhttp');
 click('btn-reset-all');
 await sleep(300);
-check('reset while XHTTP is active: transport, protocols and ports return to the defaults, nothing stale is restored', $('transport').value === 'ws' && !$('protoTrojan').checked && $('protoVless').checked && !$('protoVless').disabled && !$('protoTrojan').disabled && tlsBoxes().every((b) => !b.disabled) && tlsBoxes().filter((b) => b.checked).map((b) => b.value).join() === '443');
+check('reset while XHTTP is active: transport, protocols and ports return to the defaults, nothing stale is restored', $('transport').value === 'ws' && !$('protoTrojan').checked && $('protoVless').checked && !$('protoVless').disabled && !$('protoTrojan').disabled && tlsBoxes().every((b) => !b.disabled) && wsBoxes().every((b) => !b.disabled) && tlsBoxes().filter((b) => b.checked).map((b) => b.value).join() === '443');
 
 const cssText = fs.readFileSync(path.join(root, 'css/style.css'), 'utf8');
-check('css: an unticked disabled port or protocol box is dimmed like the non-TLS ports', /\.ck-lbl:has\(input:disabled:not\(:checked\)\)\{opacity:\.35\}/.test(cssText) && /\.port-row\.disabled[^{]*\{opacity:\.35;pointer-events:none\}/.test(cssText));
-check('css: a ticked disabled box keeps the active look and shows no hover effect or pointer cursor', /\.ck-lbl:has\(input:checked:disabled\)/.test(cssText) && /\.ck-lbl:has\(input:disabled\)\{cursor:default\}/.test(cssText));
+check('css: checked disabled controls keep the blue selected appearance', /\.ck-lbl:has\(input:checked:disabled\),\.ck-lbl:has\(input:checked:disabled\):hover\{background:var\(--gb\);border-color:rgba\(88,166,255,\.4\);color:var\(--blue\)\}/.test(cssText) && /\.ck-lbl input\[type=checkbox\]:disabled:checked\{accent-color:var\(--blue\);opacity:1\}/.test(cssText));
+check('css: unchecked disabled controls share the same dimmed neutral appearance', /\.ck-lbl:has\(input:disabled:not\(:checked\)\)\{opacity:\.35;background:var\(--bg\);border-color:var\(--border\);color:var\(--muted\)\}/.test(cssText) && /\.ck-lbl:has\(input:disabled:not\(:checked\)\):hover\{border-color:var\(--border\);color:var\(--muted\)\}/.test(cssText) && /\.port-row\.disabled\{pointer-events:none\}/.test(cssText));
+check('css: disabled checkbox labels keep the default cursor', /\.ck-lbl:has\(input:disabled\)\{cursor:default\}/.test(cssText) && /\.ck-lbl input\[type=checkbox\]:disabled\{cursor:default\}/.test(cssText));
 
 console.log(`\n${pass}/${pass + fail} ui checks passed.`);
 process.exit(fail ? 1 : 0);
