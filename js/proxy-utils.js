@@ -58,6 +58,53 @@ function isPlainDomain(value) {
   return /^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/.test(value);
 }
 
+const HOSTNAME_RE = /^(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/;
+const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
+export function isValidHostname(value) {
+  return HOSTNAME_RE.test(String(value || ''));
+}
+
+export function isValidUuid(value) {
+  return UUID_RE.test(String(value || ''));
+}
+
+function isStrictIPv4(value) {
+  const parts = value.split('.');
+  return parts.length === 4 && parts.every(p => /^\d{1,3}$/.test(p) && Number(p) <= 255);
+}
+
+function isStrictIPv6(value) {
+  if (!/^[0-9A-Fa-f:.]+$/.test(value) || !value.includes(':')) return false;
+  try {
+    new URL('http://[' + value + ']/');
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+export function parseServerAddresses(raw) {
+  const addresses = [];
+  const seen = new Set();
+  const lines = String(raw || '').split('\n').map(s => s.trim()).filter(Boolean);
+  for (const line of lines) {
+    const bracketed = line.match(/^\[([^\[\]]+)\]$/);
+    const value = bracketed ? bracketed[1] : line;
+    let valid;
+    if (value.includes(':')) valid = isStrictIPv6(value);
+    else if (/^[0-9.]+$/.test(value)) valid = isStrictIPv4(value);
+    else valid = !bracketed && isValidHostname(value);
+    if (!valid) return { addresses: [], invalid: line };
+    const key = value.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      addresses.push(value);
+    }
+  }
+  return { addresses, invalid: '' };
+}
+
 export function parseCustomRuleList(raw) {
   const lines = String(raw || '').split('\n').map(s => s.trim()).filter(Boolean);
   const domains = [];
