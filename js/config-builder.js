@@ -18,7 +18,7 @@ export function buildConfig(token, dom, ip, port, security, fp, path, label, ech
       params.set('ech', echDns);
     }
   }
-  const name = encodeURIComponent(`TCB-${label}`);
+  const name = encodeURIComponent(label);
   return `vless://${token}@${h}:${port}?${params}#${name}`;
 }
 
@@ -37,7 +37,7 @@ export function buildTrojanConfig(password, dom, ip, port, security, fp, path, l
       params.set('ech', echDns);
     }
   }
-  const name = encodeURIComponent(`TCB-${label}`);
+  const name = encodeURIComponent(label);
   return `trojan://${encodeURIComponent(password)}@${h}:${port}?${params}#${name}`;
 }
 
@@ -198,7 +198,7 @@ export function buildJsonConfig(token, password, dom, ips, tlsPorts, wsPorts, fp
     fakeDnsEnable, ipv6Enable, lanAccess, lanUsername, lanPassword, remoteDnsVal, localDnsVal,
     tcpFastOpen, logLevel, echEnable, echDns, jsonName, customDomainUsed, customDomain, routingCountries, blockRules,
     leastPingInterval, leastLoadInterval, leastLoadMode, leastLoadSampling, leastLoadTimeout, parsedChain,
-    sanctionDnsVal, sanctionBypass, customBypassRules, customBlockRules, customSanctionRules, transport
+    sanctionDnsVal, sanctionBypass, customBypassRules, customBlockRules, customSanctionRules, transport, deployTarget
   } = settings;
   const isXhttp = transport === 'xhttp';
 
@@ -431,7 +431,7 @@ export function buildJsonConfig(token, password, dom, ips, tlsPorts, wsPorts, fp
       levels: { '8': { connIdle: 300, downlinkOnly: 1, handshake: 4, uplinkOnly: 1 } },
       system: { statsOutboundUplink: true, statsOutboundDownlink: true }
     },
-    remarks: resolveTcbLabel(jsonName, echEnable, fragEnable, domainMarkApplies) + (parsedChain ? ' ⛓️' : ''),
+    remarks: resolveTcbLabel(jsonName, echEnable, fragEnable, domainMarkApplies, transport, deployTarget) + (parsedChain ? ' ⛓️' : ''),
     routing: {
       balancers: [{ selector: balancerSelector, strategy: { type: 'leastPing' }, tag: 'proxy-round', fallbackTag: balancerFallbackTag }],
       domainStrategy: 'IPIfNonMatch',
