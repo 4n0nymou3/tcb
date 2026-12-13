@@ -6,7 +6,7 @@
 
 <div align="left" dir="ltr">
 
-# Tunnel Config Builder (TCB) v7.4
+# Tunnel Config Builder (TCB) v7.5
 
 A tool for building VLESS and Trojan configs and the Telegram Web Proxy setup package for Cloudflare Workers and Cloudflare Pages — no VPS or personal server required
 
@@ -80,7 +80,7 @@ This step and Steps 2 to 4 are for building VLESS and Trojan configs by copying 
 
 At any step, you can use the "📤 Export Settings" button to download a backup file of all settings entered on the page (Token, Password, selected protocols, Worker/Pages address, IPs, ports, Fingerprint, WebSocket Path, Fragment settings, advanced JSON settings, ECH, DNS, routing rules, Observatory Settings, Chain Proxy, and the config name). Use the "📥 Import Settings" button to load that same file back into the page so all settings are restored automatically.
 
-The app version (7.4) and the settings-file schema version (schema 9) are two separate things. This button accepts settings files with schema 9 and valid schema 8 and 7 files (from TCB 7.2 and 7.1). Schema 8 and 7 files have no Transport field, so importing them sets the transport to WebSocket. A schema 7 file has no Log Level field, so importing it sets Log Level to `none` to preserve its previous behavior; for fresh use of the page the default is `warning`. Files from older versions (even if manually edited) and files with a future schema are always rejected, so an incomplete or mismatched set of settings can never be applied to the page by mistake. If you kept a settings file from a version older than 7.1, you'll need to re-enter your settings manually in this version once, then export a fresh file.
+The app version (7.5) and the settings-file schema version (schema 9) are two separate things. This button accepts settings files with schema 9 and valid schema 8 and 7 files (from TCB 7.2 and 7.1). Schema 8 and 7 files have no Transport field, so importing them sets the transport to WebSocket. A schema 7 file has no Log Level field, so importing it sets Log Level to `none` to preserve its previous behavior; for fresh use of the page the default is `warning`. Files from older versions (even if manually edited) and files with a future schema are always rejected, so an incomplete or mismatched set of settings can never be applied to the page by mistake. If you kept a settings file from a version older than 7.1, you'll need to re-enter your settings manually in this version once, then export a fresh file.
 
 ### Step 3 — Build the Config
 
@@ -88,7 +88,7 @@ The app version (7.4) and the settings-file schema version (schema 9) are two se
 
 2. Select the desired protocol(s) — VLESS, Trojan, or both.
 
-3. Enter clean Cloudflare IPs in the corresponding box. Besides IPs, you can also use certain domains (e.g. chatgpt.com). To find clean IPs, you can use the [Clean IP Scanner](https://github.com/4n0nymou3/Clean-IP-Scanner) tool.
+3. Enter clean Cloudflare IPs in the corresponding box. Besides IPs, you can also use certain domains (e.g. chatgpt.com). Each line must be a single IPv4, IPv6, or domain (no port, no http); invalid lines are reported with an error message before any config is built, and duplicates are removed automatically. To find clean IPs, you can use the [Clean IP Scanner](https://github.com/4n0nymou3/Clean-IP-Scanner) tool.
 
 4. Select the desired TLS and WebSocket ports.
 
