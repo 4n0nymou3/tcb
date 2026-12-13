@@ -1,4 +1,4 @@
-import { randomizeCase, resolveSelectedCountries, resolveSelectedBlockRules, resolveSelectedSanctionRules, durationToSeconds, resolveTcbLabel, resolveLanAuth, resolveLogLevel } from './proxy-utils.js';
+import { randomizeCase, resolveSelectedCountries, resolveSelectedBlockRules, resolveSelectedSanctionRules, durationToSeconds, resolveTcbLabel, resolveLanAuth, resolveLogLevel, buildAddressLabels, resolveNodeName } from './proxy-utils.js';
 
 function isDomainAddr(addr) {
   return /^(?!-)(?:[A-Za-z0-9-]{1,63}\.)+[A-Za-z]{2,}$/.test(addr);
@@ -123,7 +123,7 @@ export function buildSingboxConfig(token, password, dom, ips, tlsPorts, wsPorts,
   const {
     basePath, fragEnable, fakeDnsEnable, ipv6Enable, lanAccess, lanUsername, lanPassword,
     remoteDnsVal, localDnsVal, tcpFastOpen, logLevel, routingCountries, blockRules, leastPingInterval, echEnable, parsedChain, jsonName, customDomainUsed, customDomain,
-    sanctionDnsVal, sanctionBypass, customBypassRules, customBlockRules, customSanctionRules
+    sanctionDnsVal, sanctionBypass, customBypassRules, customBlockRules, customSanctionRules, transport, deployTarget
   } = settings;
 
   const lanAuth = resolveLanAuth(lanAccess, lanUsername, lanPassword);
@@ -160,9 +160,10 @@ export function buildSingboxConfig(token, password, dom, ips, tlsPorts, wsPorts,
   const outbounds = [];
   const proxyTags = [];
   const chainProxyTags = [];
+  const addrLabels = buildAddressLabels(ips);
+  const nodeName = (protocol, isTls, port, ipIdx, customHost) => resolveNodeName({ protocol, transport, tls: isTls, port, ech: echEnable, deployTarget, customHost, addrLabel: addrLabels[ipIdx], fp });
 
   ips.forEach((ip, ipIdx) => {
-    const ipLabel = `IP${ipIdx + 1}`;
     const domainResolver = isDomainAddr(ip) ? 'dns-direct' : undefined;
 
     [...tlsPorts.map(p => ({ port: p, isTls: true })), ...wsPorts.map(p => ({ port: p, isTls: false }))].forEach(({ port, isTls }) => {
@@ -195,7 +196,7 @@ export function buildSingboxConfig(token, password, dom, ips, tlsPorts, wsPorts,
       if (domainResolver) baseOutbound.domain_resolver = domainResolver;
 
       if (useVless) {
-        const tag = `VLESS-${ipLabel}-${isTls ? 'TLS' : 'WS'}${port}${isTls ? '-' + fp : ''}`;
+        const tag = nodeName('VLESS', isTls, port, ipIdx, false);
         outbounds.push({ type: 'vless', tag: tag, uuid: token, packet_encoding: '', ...baseOutbound });
         proxyTags.push(tag);
         if (parsedChain) {
@@ -205,7 +206,7 @@ export function buildSingboxConfig(token, password, dom, ips, tlsPorts, wsPorts,
         }
       }
       if (useTrojan) {
-        const tag = `TROJAN-${ipLabel}-${isTls ? 'TLS' : 'WS'}${port}${isTls ? '-' + fp : ''}`;
+        const tag = nodeName('TROJAN', isTls, port, ipIdx, false);
         outbounds.push({ type: 'trojan', tag: tag, password: password, ...baseOutbound });
         proxyTags.push(tag);
         if (parsedChain) {
@@ -220,7 +221,6 @@ export function buildSingboxConfig(token, password, dom, ips, tlsPorts, wsPorts,
   const domainMarkApplies = !!(customDomainUsed && customDomain);
   if (domainMarkApplies) {
     ips.forEach((ip, ipIdx) => {
-      const ipLabel = `IP${ipIdx + 1}`;
       const domainResolver = isDomainAddr(ip) ? 'dns-direct' : undefined;
 
       tlsPorts.forEach(port => {
@@ -251,7 +251,7 @@ export function buildSingboxConfig(token, password, dom, ips, tlsPorts, wsPorts,
         if (domainResolver) baseOutbound.domain_resolver = domainResolver;
 
         if (useVless) {
-          const tag = `VLESS-${ipLabel}-TLS${port}-${fp}-D`;
+          const tag = nodeName('VLESS', true, port, ipIdx, true);
           outbounds.push({ type: 'vless', tag: tag, uuid: token, packet_encoding: '', ...baseOutbound });
           proxyTags.push(tag);
           if (parsedChain) {
@@ -261,7 +261,7 @@ export function buildSingboxConfig(token, password, dom, ips, tlsPorts, wsPorts,
           }
         }
         if (useTrojan) {
-          const tag = `TROJAN-${ipLabel}-TLS${port}-${fp}-D`;
+          const tag = nodeName('TROJAN', true, port, ipIdx, true);
           outbounds.push({ type: 'trojan', tag: tag, password: password, ...baseOutbound });
           proxyTags.push(tag);
           if (parsedChain) {
@@ -274,7 +274,7 @@ export function buildSingboxConfig(token, password, dom, ips, tlsPorts, wsPorts,
     });
   }
 
-  const urltestTag = resolveTcbLabel(jsonName, echEnable, fragEnable, domainMarkApplies) + (parsedChain ? ' ⛓️' : '');
+  const urltestTag = resolveTcbLabel(jsonName, echEnable, fragEnable, domainMarkApplies, transport, deployTarget) + (parsedChain ? ' ⛓️' : '');
   const selectorTag = parsedChain ? 'Best Ping 🚀 ⛓️' : 'Best Ping 🚀';
   const activeProxyTags = parsedChain ? chainProxyTags : proxyTags;
 
