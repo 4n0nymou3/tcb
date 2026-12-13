@@ -11,7 +11,7 @@ import { toast, getChecked, row, downloadFile, renderCodeBlock, highlightJsonLin
 import { exportSettingsToString, isValidImportPayload, isCompatibleExport, applyImportedSettings } from './settings-io.js';
 import { generateQRMatrix, qrMatrixToSvg } from './qrcode.js';
 import { t, getLang, setLang, applyI18n } from './i18n.js';
-import { parseCustomRuleList, validateLanAuth, buildAddressLabels, resolveNodeName, resolveAutoNameSuffix } from './proxy-utils.js';
+import { parseCustomRuleList, validateLanAuth, buildAddressLabels, resolveNodeName, resolveAutoNameSuffix, parseServerAddresses, isValidHostname, isValidUuid } from './proxy-utils.js';
 
 let allC = [];
 let lastJsonStr = '';
@@ -20,11 +20,18 @@ let lastClashStr = '';
 let lastNaming = null;
 let deployTarget = 'worker';
 
+function randomBytes(n) {
+  const out = new Uint8Array(n);
+  crypto.getRandomValues(out);
+  return out;
+}
+
 function uuid4() {
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
-    const r = Math.random() * 16 | 0;
-    return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
-  });
+  const b = randomBytes(16);
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const hex = Array.from(b, v => v.toString(16).padStart(2, '0')).join('');
+  return hex.slice(0, 8) + '-' + hex.slice(8, 12) + '-' + hex.slice(12, 16) + '-' + hex.slice(16, 20) + '-' + hex.slice(20);
 }
 
 function workerDebugFlag() {
@@ -33,9 +40,13 @@ function workerDebugFlag() {
 
 function genPassword() {
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+  const limit = 256 - (256 % chars.length);
   let out = '';
-  for (let i = 0; i < 24; i++) {
-    out += chars[Math.floor(Math.random() * chars.length)];
+  while (out.length < 24) {
+    const bytes = randomBytes(32);
+    for (let i = 0; i < bytes.length && out.length < 24; i++) {
+      if (bytes[i] < limit) out += chars[bytes[i] % chars.length];
+    }
   }
   return out;
 }
@@ -494,9 +505,13 @@ function gen() {
   const raw      = document.getElementById('ips').value.trim();
 
   if (!token)    { toast(t('toast.noToken')); return; }
+  if (!isValidUuid(token)) { toast(t('toast.invalidToken')); return; }
   if (!password) { toast(t('toast.noPassword')); return; }
   if (!dom)      { toast(t('toast.enterWorkerAddress')); return; }
+  if (!isValidHostname(dom)) { toast(t('toast.invalidWorkerAddress')); return; }
   if (!raw)      { toast(t('toast.enterOneIp')); return; }
+  const parsedAddrs = parseServerAddresses(raw);
+  if (parsedAddrs.invalid) { toast(t('toast.invalidIpLine', { line: parsedAddrs.invalid.slice(0, 60) })); return; }
 
   const protocols = collectProtocols();
   if (!protocols.vless && !protocols.trojan) { toast(t('toast.selectOneProtocol')); return; }
@@ -505,6 +520,7 @@ function gen() {
   const lanAuthError = validateLanAuth(settings.lanAccess, settings.lanUsername, settings.lanPassword);
   if (lanAuthError) { toast(t(lanAuthError)); return; }
   if (settings.customDomainUsed && !settings.customDomain) { toast(t('toast.enterCustomDomain')); return; }
+  if (settings.customDomainUsed && !isValidHostname(settings.customDomain)) { toast(t('toast.invalidCustomDomain')); return; }
   const grpcMode = settings.transport === 'xhttp';
   if (grpcMode) {
     if (!settings.customDomainUsed || !settings.customDomain) { toast(t('toast.xhttpNeedsCustomDomain')); return; }
@@ -531,7 +547,7 @@ function gen() {
     toast(e.message);
     return;
   }
-  const allIps    = raw.split('\n').map(s => s.trim()).filter(Boolean);
+  const allIps    = parsedAddrs.addresses;
   const ips       = settings.ipv6Enable ? allIps : allIps.filter(ip => !ip.includes(':'));
 
   if (!ips.length) { toast(t('toast.noIpAfterFilter')); return; }
