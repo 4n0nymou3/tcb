@@ -1,4 +1,4 @@
-import { randomizeCase, resolveSelectedCountries, resolveSelectedBlockRules, resolveSelectedSanctionRules, durationToSeconds, resolveTcbLabel, resolveLanAuth, resolveLogLevel } from './proxy-utils.js';
+import { randomizeCase, resolveSelectedCountries, resolveSelectedBlockRules, resolveSelectedSanctionRules, durationToSeconds, resolveTcbLabel, resolveLanAuth, resolveLogLevel, buildAddressLabels, resolveNodeName } from './proxy-utils.js';
 
 const CLASH_COUNTRY_RULES = {
   ir: {
@@ -125,7 +125,7 @@ export function buildClashConfig(token, password, dom, ips, tlsPorts, wsPorts, f
   const {
     basePath, fragEnable, fakeDnsEnable, ipv6Enable, lanAccess, lanUsername, lanPassword,
     remoteDnsVal, localDnsVal, tcpFastOpen, logLevel, echEnable, routingCountries, blockRules, leastPingInterval, parsedChain, jsonName, customDomainUsed, customDomain,
-    sanctionDnsVal, sanctionBypass, customBypassRules, customBlockRules, customSanctionRules, transport
+    sanctionDnsVal, sanctionBypass, customBypassRules, customBlockRules, customSanctionRules, transport, deployTarget
   } = settings;
   const isXhttp = transport === 'xhttp';
 
@@ -156,9 +156,10 @@ export function buildClashConfig(token, password, dom, ips, tlsPorts, wsPorts, f
   const proxies = [];
   const proxyTags = [];
   const chainProxyTags = [];
+  const addrLabels = buildAddressLabels(ips);
+  const nodeName = (protocol, isTls, port, ipIdx, customHost) => resolveNodeName({ protocol, transport, tls: isTls, port, ech: echEnable, deployTarget, customHost, addrLabel: addrLabels[ipIdx], fp });
 
   ips.forEach((ip, ipIdx) => {
-    const ipLabel = `IP${ipIdx + 1}`;
 
     [...tlsPorts.map(p => ({ port: p, isTls: true })), ...wsPorts.map(p => ({ port: p, isTls: false }))].forEach(({ port, isTls }) => {
       const baseProxy = {
@@ -180,7 +181,7 @@ export function buildClashConfig(token, password, dom, ips, tlsPorts, wsPorts, f
       }
 
       if (useVless) {
-        const tag = `VLESS-${ipLabel}-${isTls ? 'TLS' : 'WS'}${port}${isTls ? '-' + fp : ''}`;
+        const tag = nodeName('VLESS', isTls, port, ipIdx, isXhttp);
         const proxy = { name: tag, type: 'vless', uuid: token, ...baseProxy };
         if (isTls) {
           proxy.servername = randomizeCase(dom);
@@ -195,7 +196,7 @@ export function buildClashConfig(token, password, dom, ips, tlsPorts, wsPorts, f
         }
       }
       if (useTrojan) {
-        const tag = `TROJAN-${ipLabel}-${isTls ? 'TLS' : 'WS'}${port}${isTls ? '-' + fp : ''}`;
+        const tag = nodeName('TROJAN', isTls, port, ipIdx, isXhttp);
         const proxy = { name: tag, type: 'trojan', password: password, ...baseProxy };
         if (isTls) {
           proxy.sni = randomizeCase(dom);
@@ -215,8 +216,6 @@ export function buildClashConfig(token, password, dom, ips, tlsPorts, wsPorts, f
   const domainMarkApplies = !!(customDomainUsed && customDomain);
   if (domainMarkApplies) {
     ips.forEach((ip, ipIdx) => {
-      const ipLabel = `IP${ipIdx + 1}`;
-
       tlsPorts.forEach(port => {
         const baseProxy = {
           server: ip,
@@ -235,7 +234,7 @@ export function buildClashConfig(token, password, dom, ips, tlsPorts, wsPorts, f
         };
 
         if (useVless) {
-          const tag = `VLESS-${ipLabel}-TLS${port}-${fp}-D`;
+          const tag = nodeName('VLESS', true, port, ipIdx, true);
           const proxy = { name: tag, type: 'vless', uuid: token, ...baseProxy };
           proxy.servername = randomizeCase(customDomain);
           if (echEnable) proxy['ech-opts'] = { enable: true, 'query-server-name': customDomain };
@@ -248,7 +247,7 @@ export function buildClashConfig(token, password, dom, ips, tlsPorts, wsPorts, f
           }
         }
         if (useTrojan) {
-          const tag = `TROJAN-${ipLabel}-TLS${port}-${fp}-D`;
+          const tag = nodeName('TROJAN', true, port, ipIdx, true);
           const proxy = { name: tag, type: 'trojan', password: password, ...baseProxy };
           proxy.sni = randomizeCase(customDomain);
           if (echEnable) proxy['ech-opts'] = { enable: true, 'query-server-name': customDomain };
@@ -264,7 +263,7 @@ export function buildClashConfig(token, password, dom, ips, tlsPorts, wsPorts, f
     });
   }
 
-  const urltestTag = resolveTcbLabel(jsonName, echEnable, fragEnable, domainMarkApplies) + (parsedChain ? ' ⛓️' : '');
+  const urltestTag = resolveTcbLabel(jsonName, echEnable, fragEnable, domainMarkApplies, transport, deployTarget) + (parsedChain ? ' ⛓️' : '');
   const selectorTag = parsedChain ? 'Best Ping 🚀 ⛓️' : 'Best Ping 🚀';
   const activeProxyTags = parsedChain ? chainProxyTags : proxyTags;
   const selectorTags = [urltestTag, ...activeProxyTags];
