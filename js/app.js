@@ -638,6 +638,7 @@ function gen() {
       lastClashStr = clashStr;
       renderCodeBlock('clashDisplay', clashStr, highlightJsonLine);
       lastNaming = { jsonName: settings.jsonName, ech: settings.echEnable, frag: settings.fragEnable, transport: settings.transport, deployTarget: deployTarget };
+      showViewerFileNames(lastNaming);
 
       document.getElementById('results').style.display = 'block';
       document.getElementById('results').scrollIntoView({ behavior: 'smooth' });
@@ -653,6 +654,7 @@ function gen() {
       lastSingboxStr = previous.singbox;
       lastClashStr = previous.clash;
       lastNaming = previous.naming;
+      showViewerFileNames(lastNaming);
       btn.disabled = false;
       btn.classList.remove('loading');
       previous.nodes.forEach(node => {
@@ -674,10 +676,27 @@ function sanitizeFileNamePart(name) {
   return name.replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '');
 }
 
-function resolveFileNameSuffix() {
-  const sanitized = lastNaming.jsonName ? sanitizeFileNamePart(lastNaming.jsonName) : '';
-  if (sanitized) return sanitized;
-  return resolveAutoNameSuffix(lastNaming.transport, lastNaming.ech, lastNaming.frag, lastNaming.deployTarget);
+function fileNamesFor(naming) {
+  const sanitized = naming.jsonName ? sanitizeFileNamePart(naming.jsonName) : '';
+  const suffix = sanitized || resolveAutoNameSuffix(naming.transport, naming.ech, naming.frag, naming.deployTarget);
+  return {
+    json: `TCB_${suffix}.json`,
+    singbox: `TCB_Singbox_${suffix}.json`,
+    clash: `TCB_Clash_${suffix}.yaml`,
+    urls: `TCB_URL_${resolveAutoNameSuffix(naming.transport, naming.ech, false, naming.deployTarget)}.txt`
+  };
+}
+
+const viewerNameDefaults = {};
+
+function showViewerFileNames(naming) {
+  const names = naming ? fileNamesFor(naming) : null;
+  [['fnameJson', 'json'], ['fnameSingbox', 'singbox'], ['fnameClash', 'clash']].forEach(([id, key]) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (!(id in viewerNameDefaults)) viewerNameDefaults[id] = el.textContent;
+    el.textContent = names ? names[key] : viewerNameDefaults[id];
+  });
 }
 
 function cpJson(e) {
@@ -688,7 +707,7 @@ function cpJson(e) {
 
 function dlJson() {
   if (!lastJsonStr || !lastNaming) return;
-  const fileName = `TCB_${resolveFileNameSuffix()}.json`;
+  const fileName = fileNamesFor(lastNaming).json;
   downloadFile(lastJsonStr, fileName, 'application/json');
   toast(t('toast.fileDownloaded', { name: fileName }));
 }
@@ -701,7 +720,7 @@ function cpSingbox(e) {
 
 function dlSingbox() {
   if (!lastSingboxStr || !lastNaming) return;
-  const fileName = `TCB_Singbox_${resolveFileNameSuffix()}.json`;
+  const fileName = fileNamesFor(lastNaming).singbox;
   downloadFile(lastSingboxStr, fileName, 'application/json');
   toast(t('toast.fileDownloaded', { name: fileName }));
 }
@@ -714,7 +733,7 @@ function cpClash(e) {
 
 function dlClash() {
   if (!lastClashStr || !lastNaming) return;
-  const fileName = `TCB_Clash_${resolveFileNameSuffix()}.yaml`;
+  const fileName = fileNamesFor(lastNaming).clash;
   downloadFile(lastClashStr, fileName, 'text/yaml');
   toast(t('toast.fileDownloaded', { name: fileName }));
 }
@@ -727,9 +746,9 @@ function cpAll(e) {
 
 function dlAll() {
   if (!allC.length || !lastNaming) return;
-  const fileName = `TCB_URL_${resolveAutoNameSuffix(lastNaming.transport, lastNaming.ech, false, lastNaming.deployTarget)}.txt`;
+  const fileName = fileNamesFor(lastNaming).urls;
   downloadFile(allC.map(c => c.cfg).join('\n'), fileName, 'text/plain');
-  toast(t('toast.allDownloaded', { count: allC.length }));
+  toast(t('toast.allDownloaded', { name: fileName, count: allC.length }));
 }
 
 function wipeClipboardBestEffort() {
@@ -753,6 +772,7 @@ function silentWipeSensitiveState() {
   lastSingboxStr = '';
   lastClashStr = '';
   lastNaming = null;
+  showViewerFileNames(null);
   allC = [];
   wipeClipboardBestEffort();
 }
@@ -803,6 +823,7 @@ function resetAll() {
   lastSingboxStr = '';
   lastClashStr = '';
   lastNaming = null;
+  showViewerFileNames(null);
   allC = [];
 
   ['jsonDisplay', 'singboxDisplay', 'clashDisplay', 'lAll'].forEach(id => {
