@@ -91,9 +91,52 @@ export function durationToSeconds(value, fallbackSeconds) {
   return match[2] === 'm' ? amount * 60 : amount;
 }
 
-export function resolveTcbLabel(jsonName, echEnable, fragEnable, customDomainUsed) {
-  const base = jsonName || (echEnable ? '👽 Anonymous TCB (ECH) 🚀' : (fragEnable ? '👽 Anonymous TCB (Fragment) 🚀' : '👽 Anonymous TCB (Normal) 🚀'));
+export function resolveModeLabel(echEnable, fragEnable) {
+  return echEnable ? 'ECH' : (fragEnable ? 'Fragment' : 'Normal');
+}
+
+export function resolveTransportLabel(transport) {
+  return transport === 'xhttp' ? 'XHTTP' : 'WS';
+}
+
+export function resolveDeployLabel(deployTarget) {
+  return deployTarget === 'pages' ? 'P' : 'W';
+}
+
+export function resolveAutoNameSuffix(transport, echEnable, fragEnable, deployTarget) {
+  return [resolveTransportLabel(transport), resolveModeLabel(echEnable, fragEnable), resolveDeployLabel(deployTarget)].join('_');
+}
+
+export function resolveTcbLabel(jsonName, echEnable, fragEnable, customDomainUsed, transport, deployTarget) {
+  const base = jsonName || `👽 TCB ${resolveTransportLabel(transport)} ${resolveModeLabel(echEnable, fragEnable)} ${resolveDeployLabel(deployTarget)} 🚀`;
   return base + (customDomainUsed ? ' 🌐' : '');
+}
+
+export function resolveAddressKind(addr) {
+  const value = String(addr || '');
+  if (value.includes(':')) return 'IPv6';
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(value)) return 'IPv4';
+  return 'Domain';
+}
+
+export function buildAddressLabels(addrs) {
+  const counters = {};
+  return addrs.map(addr => {
+    const kind = resolveAddressKind(addr);
+    counters[kind] = (counters[kind] || 0) + 1;
+    return kind + '_' + counters[kind];
+  });
+}
+
+export function resolveNodeName(opts) {
+  const { protocol, transport, tls, port, ech, deployTarget, customHost, addrLabel, fp } = opts;
+  const parts = ['TCB', protocol, resolveTransportLabel(transport), (tls ? 'TLS' : 'NoTLS') + port];
+  if (tls && ech) parts.push('ECH');
+  parts.push(resolveDeployLabel(deployTarget));
+  if (customHost) parts.push('CD');
+  parts.push(addrLabel);
+  if (tls && fp) parts.push(fp);
+  return parts.join('-');
 }
 
 const LAN_AUTH_MAX_BYTES = 255;
