@@ -194,7 +194,7 @@
       <label class="ck-lbl-wide mt-8" id="customDomainRow"><input type="checkbox" id="customDomainUsed"> <span data-i18n="lbl.customDomainUsed">همچنین یک دامنه شخصی هم به Worker متصل کرده‌ام و می‌خواهم کانفیگ‌های آن هم اضافه شود</span></label>
       <div class="fg mt-8 disabled" id="customDomainInputWrap">
         <input type="text" id="customDomainInput" placeholder="vpn.yourdomain.ir" autocomplete="off" disabled/>
-        <p class="hint" data-i18n="hint.customDomainNote">با پر کردن این کادر، کانفیگ‌های اضافه‌ای با این دامنه (فقط با TLS، چون دامنه شخصی از پورت‌های بدون TLS پشتیبانی نمی‌کند) به‌صورت ترکیبی به کانفیگ‌های JSON/YAML اضافه می‌شوند و نام آن‌ها با 🌐 و کانفیگ‌های تکی لینک با پسوند D- مشخص می‌شوند؛ کانفیگ‌های عادی با آدرس بالا هم دقیقاً مثل قبل ساخته می‌شوند.</p>
+        <p class="hint" data-i18n="hint.customDomainNote">با پر کردن این کادر، کانفیگ‌های اضافه‌ای با این دامنه (فقط با TLS، چون دامنه شخصی از پورت‌های بدون TLS پشتیبانی نمی‌کند) به‌صورت ترکیبی به کانفیگ‌های JSON/YAML اضافه می‌شوند و نام آن‌ها با 🌐 و نام کانفیگ‌های تکی لینک (و همچنین نودهای Sing-box و Clash) با عبارت CD (مخفف Custom Domain) مشخص می‌شوند؛ کانفیگ‌های عادی با آدرس بالا هم دقیقاً مثل قبل ساخته می‌شوند.</p>
       </div>
     </div>
     <div class="fg mt-14">
@@ -551,7 +551,7 @@
       <label class="box-lbl" data-i18n="lbl.configNameBox">نام کانفیگ</label>
       <label for="jsonName" data-i18n="lbl.jsonName">نام کانفیگ (اختیاری)</label>
       <input type="text" id="jsonName" placeholder="در صورت خالی بودن، نام به‌صورت خودکار تعیین می‌شود" data-i18n-placeholder="ph.jsonName" autocomplete="off"/>
-      <p class="hint" data-i18n="hint.jsonNameInfo">این نام روی هر سه کانفیگ Xray، Sing-box و Clash و همچنین نام فایل‌های دانلودی اعمال می‌شود. اگر خالی بماند، پنل نام پیش‌فرض را بر اساس Normal، Fragment یا ECH انتخاب خواهد کرد.</p>
+      <p class="hint" data-i18n="hint.jsonNameInfo">این نام روی هر سه کانفیگ Xray، Sing-box و Clash و همچنین نام فایل‌های دانلودی اعمال می‌شود. اگر خالی بماند، پنل نام پیش‌فرض را بر اساس نوع انتقال (WS یا XHTTP)، حالت (Normal، Fragment یا ECH) و نوع استقرار (W برای Worker و P برای Pages) انتخاب خواهد کرد.</p>
     </div>
    </div>
   </div>
