@@ -755,10 +755,10 @@ check('import/export: logLevel sits between tcpFastOpen and the LAN credentials 
 
 const readText = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const versionBadge = indexSource.match(/<span class="badge-label">TCB<\/span><span class="badge-value[^"]*">([^<]+)<\/span>/);
-check('version: the panel badge shows v7.4', !!versionBadge && versionBadge[1] === 'v7.4', versionBadge && versionBadge[1]);
-check('version: both READMEs announce v7.4 in their title', /^# Tunnel Config Builder \(TCB\) v7\.4$/m.test(readText('README.md')) && /^# Tunnel Config Builder \(TCB\) v7\.4$/m.test(readText('README_EN.md')));
+check('version: the panel badge shows v7.5', !!versionBadge && versionBadge[1] === 'v7.5', versionBadge && versionBadge[1]);
+check('version: both READMEs announce v7.5 in their title', /^# Tunnel Config Builder \(TCB\) v7\.5$/m.test(readText('README.md')) && /^# Tunnel Config Builder \(TCB\) v7\.5$/m.test(readText('README_EN.md')));
 check('version: no current-version reference to v7.1 remains in the panel, scripts or READMEs', ![indexSource, readText('README.md'), ...fs.readdirSync(path.join(root, 'js')).map((f) => readText('js/' + f))].some((txt) => /TCB\)? v7\.1|badge-value[^>]*>v7\.1/.test(txt)));
-check('version: the app version and the settings schema are independent numbers', versionBadge[1] === 'v7.4' && payload.schemaVersion === 9 && roundLog.schemaVersion === 9 && String(roundLog.schemaVersion) !== versionBadge[1].slice(1));
+check('version: the app version and the settings schema are independent numbers', versionBadge[1] === 'v7.5' && payload.schemaVersion === 9 && roundLog.schemaVersion === 9 && String(roundLog.schemaVersion) !== versionBadge[1].slice(1));
 check('i18n: the new label key exists in both languages', 'lbl.logLevel' in translations.fa && 'lbl.logLevel' in translations.en);
 
 
@@ -856,6 +856,55 @@ click('btn-dl-json'); click('btn-dl-clash'); click('btn-dl-all');
 await sleep(30);
 check('naming: nothing can be downloaded after a reset', downloads.length === dlCountAfterReset);
 check('naming: viewer headers return to their defaults after a reset', $('fnameJson').textContent === 'TCB.json' && $('fnameClash').textContent === 'TCB.yaml' && $('fnameSingbox').textContent === 'TCB_Singbox.json');
+
+const goodToken = '11111111-2222-4333-8444-555555555555';
+setVal('uid', goodToken);
+setVal('wdom', 'myworker.someone.workers.dev');
+$('ipv6').value = '1';
+const tryGen = async (ips) => { setVal('ips', ips); $('lAll').innerHTML = ''; click('gb'); await sleep(700); return { toast: $('toast').textContent, links: urlNameList(), raw: [...$('lAll').querySelectorAll('.ctx')].map((e) => e.getAttribute('title')) }; };
+const badLine = async (text) => { const r = await tryGen(text); return r.links.length === 0 && r.toast === translations.fa['toast.invalidIpLine'].replace('{line}', text.split('\n')[0]); };
+check('input: an IP line carrying a port is rejected with a message that names the line', await badLine('104.16.0.1:443\n104.16.0.2'));
+check('input: a line with a space is rejected', await badLine('hello world\n104.16.0.1'));
+check('input: a URL line is rejected', await badLine('https://www.speedtest.net/\n104.16.0.1'));
+check('input: an out-of-range IPv4 is rejected', await badLine('999.1.1.1'));
+check('input: several addresses on one line are rejected', await badLine('104.16.0.1, 104.16.0.2'));
+let good = await tryGen('[2606:4700::1]\n104.16.0.1\n104.16.0.1\nWWW.Speedtest.net\nwww.speedtest.net\n  104.16.0.2  ');
+check('input: bracketed IPv6 is accepted without doubled brackets', good.raw.some((l) => l.includes('@[2606:4700::1]:443')) && !good.raw.some((l) => l.includes('[[')), good.raw.join('\n'));
+check('input: duplicate addresses are collapsed, case-insensitively for domains', good.links.length === 8 && good.raw.filter((l) => l.includes('@104.16.0.1:')).length === 2 && good.raw.filter((l) => /@www\.speedtest\.net:/i.test(l)).length === 2, String(good.links.length));
+setVal('wdom', 'my worker');
+let badRun = await tryGen('104.16.0.1');
+check('input: an invalid Worker address blocks generation with its own message', badRun.links.length === 0 && badRun.toast === translations.fa['toast.invalidWorkerAddress'], badRun.toast);
+setVal('wdom', 'myworker.someone.workers.dev');
+setCk('customDomainUsed', true);
+setVal('customDomainInput', 'vpn.example.ir/path');
+badRun = await tryGen('104.16.0.1');
+check('input: an invalid custom domain blocks generation with its own message', badRun.links.length === 0 && badRun.toast === translations.fa['toast.invalidCustomDomain'], badRun.toast);
+setCk('customDomainUsed', false);
+setVal('uid', 'not-a-uuid');
+badRun = await tryGen('104.16.0.1');
+check('input: a Token that is not a UUID blocks generation with its own message', badRun.links.length === 0 && badRun.toast === translations.fa['toast.invalidToken'], badRun.toast);
+setVal('uid', goodToken.toUpperCase());
+good = await tryGen('104.16.0.1');
+check('input: an upper-case UUID Token is accepted', good.links.length === 2, good.toast);
+setVal('uid', goodToken);
+
+const tokens = new Set(), passwords = new Set();
+for (let i = 0; i < 25; i++) { click('btn-mk-token'); click('btn-mk-pw'); tokens.add($('uid').value); passwords.add($('tpw').value); }
+check('random: generated Tokens are unique version-4 UUIDs', tokens.size === 25 && [...tokens].every((v) => /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v)));
+check('random: generated passwords are unique 24-character alphanumeric strings', passwords.size === 25 && [...passwords].every((v) => /^[A-Za-z0-9]{24}$/.test(v)));
+const mathRandomBefore = w.Math.random;
+let mathRandomCalls = 0;
+w.Math.random = () => { mathRandomCalls++; return 0.5; };
+click('btn-mk-token'); click('btn-mk-pw');
+w.Math.random = mathRandomBefore;
+check('random: credentials never depend on Math.random', mathRandomCalls === 0, String(mathRandomCalls));
+
+setVal('fallbackDomain', 'a$&b$`c.example.com');
+click('btn-cp-worker'); await sleep(200);
+check('worker: special replacement patterns in the fallback domain are copied literally', clip.includes('const _FB="a$&b$`c.example.com";') && !clip.includes('__WORKER_'), clip.split('\n').find((l) => l.startsWith('const _FB=')));
+setVal('fallbackDomain', '');
+
+check('links: every external link opens with noopener and noreferrer', [...w.document.querySelectorAll('a[target="_blank"]')].every((a) => /noopener/.test(a.rel) && /noreferrer/.test(a.rel)) && w.document.querySelectorAll('a[target="_blank"]').length >= 4);
 
 console.log(`\n${pass}/${pass + fail} ui checks passed.`);
 process.exit(fail ? 1 : 0);
