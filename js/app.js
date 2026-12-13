@@ -11,12 +11,13 @@ import { toast, getChecked, row, downloadFile, renderCodeBlock, highlightJsonLin
 import { exportSettingsToString, isValidImportPayload, isCompatibleExport, applyImportedSettings } from './settings-io.js';
 import { generateQRMatrix, qrMatrixToSvg } from './qrcode.js';
 import { t, getLang, setLang, applyI18n } from './i18n.js';
-import { parseCustomRuleList, validateLanAuth } from './proxy-utils.js';
+import { parseCustomRuleList, validateLanAuth, buildAddressLabels, resolveNodeName, resolveAutoNameSuffix } from './proxy-utils.js';
 
 let allC = [];
 let lastJsonStr = '';
 let lastSingboxStr = '';
 let lastClashStr = '';
+let lastNaming = null;
 let deployTarget = 'worker';
 
 function uuid4() {
@@ -421,7 +422,8 @@ function collectSettings() {
     leastLoadSampling: document.getElementById('leastLoadSampling').value.trim() || '2',
     leastLoadTimeout: document.getElementById('leastLoadTimeout').value.trim() || '30s',
     chainConfig: document.getElementById('chainConfig').value.trim(),
-    transport: document.getElementById('transport').value === 'xhttp' ? 'xhttp' : 'ws'
+    transport: document.getElementById('transport').value === 'xhttp' ? 'xhttp' : 'ws',
+    deployTarget: deployTarget
   };
 }
 
@@ -553,6 +555,7 @@ function gen() {
       json: lastJsonStr,
       singbox: lastSingboxStr,
       clash: lastClashStr,
+      naming: lastNaming,
       display: resultsEl.style.display,
       nodes: ['lAll', 'sv', 'si', 'sa', 'cb2', 'jsonDisplay', 'singboxDisplay', 'clashDisplay'].map(id => {
         const el = document.getElementById(id);
@@ -566,29 +569,33 @@ function gen() {
     try {
       allC = [];
       let tlsCount = 0, wsCount = 0;
+      const addrLabels = buildAddressLabels(ips);
+      const nodeLabel = (protocol, isTls, port, ipIdx, customHost) => resolveNodeName({
+        protocol, transport: settings.transport, tls: isTls, port, ech: settings.echEnable,
+        deployTarget, customHost, addrLabel: addrLabels[ipIdx], fp
+      });
 
       ips.forEach((ip, ipIdx) => {
-        const ipLabel = `IP${ipIdx + 1}`;
         tlsPorts.forEach(port => {
           if (protocols.vless) {
-            const label = `VLESS-${ipLabel}-TLS${port}-${fp}`;
+            const label = nodeLabel('VLESS', true, port, ipIdx, grpcMode);
             allC.push({ cfg: buildConfig(token, dom, ip, port, 'tls', fp, settings.basePath, label, settings.echEnable, settings.echDns, settings.transport), tag: `VLESS-TLS-${port}`, tagColor: 'var(--blue)' });
             tlsCount++;
           }
           if (protocols.trojan) {
-            const label = `TROJAN-${ipLabel}-TLS${port}-${fp}`;
+            const label = nodeLabel('TROJAN', true, port, ipIdx, grpcMode);
             allC.push({ cfg: buildTrojanConfig(password, dom, ip, port, 'tls', fp, settings.basePath, label, settings.echEnable, settings.echDns, settings.transport), tag: `TROJAN-TLS-${port}`, tagColor: 'var(--green)' });
             tlsCount++;
           }
         });
         wsPorts.forEach(port => {
           if (protocols.vless) {
-            const label = `VLESS-${ipLabel}-WS${port}`;
+            const label = nodeLabel('VLESS', false, port, ipIdx, grpcMode);
             allC.push({ cfg: buildConfig(token, dom, ip, port, 'none', '', settings.basePath, label, false, '', settings.transport), tag: `VLESS-WS-${port}`, tagColor: 'var(--orange)' });
             wsCount++;
           }
           if (protocols.trojan) {
-            const label = `TROJAN-${ipLabel}-WS${port}`;
+            const label = nodeLabel('TROJAN', false, port, ipIdx, grpcMode);
             allC.push({ cfg: buildTrojanConfig(password, dom, ip, port, 'none', '', settings.basePath, label, false, '', settings.transport), tag: `TROJAN-WS-${port}`, tagColor: 'var(--yellow)' });
             wsCount++;
           }
@@ -597,15 +604,14 @@ function gen() {
 
       if (settings.customDomainUsed && settings.customDomain) {
         ips.forEach((ip, ipIdx) => {
-          const ipLabel = `IP${ipIdx + 1}`;
           tlsPorts.forEach(port => {
             if (protocols.vless) {
-              const label = `VLESS-${ipLabel}-TLS${port}-${fp}-D`;
+              const label = nodeLabel('VLESS', true, port, ipIdx, true);
               allC.push({ cfg: buildConfig(token, settings.customDomain, ip, port, 'tls', fp, settings.basePath, label, settings.echEnable, settings.echDns, settings.transport), tag: `VLESS-TLS-${port}-D`, tagColor: 'var(--blue)' });
               tlsCount++;
             }
             if (protocols.trojan) {
-              const label = `TROJAN-${ipLabel}-TLS${port}-${fp}-D`;
+              const label = nodeLabel('TROJAN', true, port, ipIdx, true);
               allC.push({ cfg: buildTrojanConfig(password, settings.customDomain, ip, port, 'tls', fp, settings.basePath, label, settings.echEnable, settings.echDns, settings.transport), tag: `TROJAN-TLS-${port}-D`, tagColor: 'var(--green)' });
               tlsCount++;
             }
@@ -631,6 +637,7 @@ function gen() {
       else renderCodeBlock('singboxDisplay', t('json.singboxNoXhttp'), null);
       lastClashStr = clashStr;
       renderCodeBlock('clashDisplay', clashStr, highlightJsonLine);
+      lastNaming = { jsonName: settings.jsonName, ech: settings.echEnable, frag: settings.fragEnable, transport: settings.transport, deployTarget: deployTarget };
 
       document.getElementById('results').style.display = 'block';
       document.getElementById('results').scrollIntoView({ behavior: 'smooth' });
@@ -645,6 +652,7 @@ function gen() {
       lastJsonStr = previous.json;
       lastSingboxStr = previous.singbox;
       lastClashStr = previous.clash;
+      lastNaming = previous.naming;
       btn.disabled = false;
       btn.classList.remove('loading');
       previous.nodes.forEach(node => {
@@ -667,12 +675,9 @@ function sanitizeFileNamePart(name) {
 }
 
 function resolveFileNameSuffix() {
-  const jsonNameVal = document.getElementById('jsonName').value.trim();
-  const sanitized = jsonNameVal ? sanitizeFileNamePart(jsonNameVal) : '';
+  const sanitized = lastNaming.jsonName ? sanitizeFileNamePart(lastNaming.jsonName) : '';
   if (sanitized) return sanitized;
-  const echEnabled = document.getElementById('echEnable').checked;
-  const fragEnabled = document.getElementById('fragEnable').checked;
-  return echEnabled ? 'ECH' : (fragEnabled ? 'Fragment' : 'Normal');
+  return resolveAutoNameSuffix(lastNaming.transport, lastNaming.ech, lastNaming.frag, lastNaming.deployTarget);
 }
 
 function cpJson(e) {
@@ -682,7 +687,7 @@ function cpJson(e) {
 }
 
 function dlJson() {
-  if (!lastJsonStr) return;
+  if (!lastJsonStr || !lastNaming) return;
   const fileName = `TCB_${resolveFileNameSuffix()}.json`;
   downloadFile(lastJsonStr, fileName, 'application/json');
   toast(t('toast.fileDownloaded', { name: fileName }));
@@ -695,7 +700,7 @@ function cpSingbox(e) {
 }
 
 function dlSingbox() {
-  if (!lastSingboxStr) return;
+  if (!lastSingboxStr || !lastNaming) return;
   const fileName = `TCB_Singbox_${resolveFileNameSuffix()}.json`;
   downloadFile(lastSingboxStr, fileName, 'application/json');
   toast(t('toast.fileDownloaded', { name: fileName }));
@@ -708,7 +713,7 @@ function cpClash(e) {
 }
 
 function dlClash() {
-  if (!lastClashStr) return;
+  if (!lastClashStr || !lastNaming) return;
   const fileName = `TCB_Clash_${resolveFileNameSuffix()}.yaml`;
   downloadFile(lastClashStr, fileName, 'text/yaml');
   toast(t('toast.fileDownloaded', { name: fileName }));
@@ -721,8 +726,9 @@ function cpAll(e) {
 }
 
 function dlAll() {
-  if (!allC.length) return;
-  downloadFile(allC.map(c => c.cfg).join('\n'), 'TCB.txt', 'text/plain');
+  if (!allC.length || !lastNaming) return;
+  const fileName = `TCB_URL_${resolveAutoNameSuffix(lastNaming.transport, lastNaming.ech, false, lastNaming.deployTarget)}.txt`;
+  downloadFile(allC.map(c => c.cfg).join('\n'), fileName, 'text/plain');
   toast(t('toast.allDownloaded', { count: allC.length }));
 }
 
@@ -746,6 +752,7 @@ function silentWipeSensitiveState() {
   lastJsonStr = '';
   lastSingboxStr = '';
   lastClashStr = '';
+  lastNaming = null;
   allC = [];
   wipeClipboardBestEffort();
 }
@@ -795,6 +802,7 @@ function resetAll() {
   lastJsonStr = '';
   lastSingboxStr = '';
   lastClashStr = '';
+  lastNaming = null;
   allC = [];
 
   ['jsonDisplay', 'singboxDisplay', 'clashDisplay', 'lAll'].forEach(id => {
