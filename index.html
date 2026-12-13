@@ -29,7 +29,7 @@
       </div>
       <p class="hdr-sub" data-i18n="hdr.sub">ساخت کانفیگ‌های VLESS و Trojan برای Cloudflare Worker و Pages، به‌همراه قابلیت Telegram Web Proxy</p>
       <div class="badges">
-        <span class="badge"><span class="badge-label">TCB</span><span class="badge-value bv-blue">v7.3</span></span>
+        <span class="badge"><span class="badge-label">TCB</span><span class="badge-value bv-blue">v7.4</span></span>
         <span class="badge"><span class="badge-label">license</span><span class="badge-value bv-purple">MIT</span></span>
       </div>
     </div>
@@ -567,13 +567,13 @@
       <div class="sec-title"><i class="dot-orange"></i><span data-i18n="res.xrayTitle">کانفیگ JSON — Xray 🚀</span></div>
       <div class="flex-gap-6">
         <button class="cb" id="btn-cp-json" data-i18n="btn.copyJson">⎘ کپی JSON</button>
-        <button class="cb" id="btn-dl-json" data-i18n="btn.dlJsonFile">↓ دانلود TCB.json</button>
+        <button class="cb" id="btn-dl-json" data-i18n="btn.dlJsonFile">↓ دانلود فایل JSON</button>
       </div>
     </div>
     <div class="sec-body">
       <div class="code-viewer">
         <div class="code-viewer-header">
-          <div class="code-viewer-filename"><span class="lang-dot dot-json-orange"></span><span class="fname">TCB.json</span></div>
+          <div class="code-viewer-filename"><span class="lang-dot dot-json-orange"></span><span class="fname" id="fnameJson">TCB.json</span></div>
           <div class="code-viewer-actions">
             <button class="btn-cpscript" id="btn-cp-json-2" data-i18n="btn.copy">⎘ کپی</button>
             <button class="btn-cpscript" id="btn-dl-json-2" data-i18n="btn.download">↓ دانلود</button>
@@ -591,13 +591,13 @@
       <div class="sec-title"><i class="dot-green"></i><span data-i18n="res.singboxTitle">کانفیگ JSON — Sing-box 📦</span></div>
       <div class="flex-gap-6">
         <button class="cb" id="btn-cp-singbox" data-i18n="btn.copyJson">⎘ کپی JSON</button>
-        <button class="cb" id="btn-dl-singbox" data-i18n="btn.dlJsonFile">↓ دانلود TCB.json</button>
+        <button class="cb" id="btn-dl-singbox" data-i18n="btn.dlJsonFile">↓ دانلود فایل JSON</button>
       </div>
     </div>
     <div class="sec-body">
       <div class="code-viewer">
         <div class="code-viewer-header">
-          <div class="code-viewer-filename"><span class="lang-dot dot-json-green"></span><span class="fname">TCB_Singbox.json</span></div>
+          <div class="code-viewer-filename"><span class="lang-dot dot-json-green"></span><span class="fname" id="fnameSingbox">TCB_Singbox.json</span></div>
           <div class="code-viewer-actions">
             <button class="btn-cpscript" id="btn-cp-singbox-2" data-i18n="btn.copy">⎘ کپی</button>
             <button class="btn-cpscript" id="btn-dl-singbox-2" data-i18n="btn.download">↓ دانلود</button>
@@ -615,13 +615,13 @@
       <div class="sec-title"><i class="dot-purple"></i><span data-i18n="res.clashTitle">کانفیگ JSON — Clash 🐱</span></div>
       <div class="flex-gap-6">
         <button class="cb" id="btn-cp-clash" data-i18n="btn.copyJson">⎘ کپی JSON</button>
-        <button class="cb" id="btn-dl-clash" data-i18n="btn.dlYamlFile">↓ دانلود TCB.yaml</button>
+        <button class="cb" id="btn-dl-clash" data-i18n="btn.dlYamlFile">↓ دانلود فایل YAML</button>
       </div>
     </div>
     <div class="sec-body">
       <div class="code-viewer">
         <div class="code-viewer-header">
-          <div class="code-viewer-filename"><span class="lang-dot dot-yaml"></span><span class="fname">TCB.yaml</span></div>
+          <div class="code-viewer-filename"><span class="lang-dot dot-yaml"></span><span class="fname" id="fnameClash">TCB.yaml</span></div>
           <div class="code-viewer-actions">
             <button class="btn-cpscript" id="btn-cp-clash-2" data-i18n="btn.copy">⎘ کپی</button>
             <button class="btn-cpscript" id="btn-dl-clash-2" data-i18n="btn.download">↓ دانلود</button>
@@ -649,7 +649,7 @@
         <div class="rt" data-i18n="res.linkConfigs">کانفیگ‌های Link</div>
         <div class="rh-buttons">
           <button class="cb" id="btn-cp-all" data-i18n="btn.copyAll">⎘ کپی همه</button>
-          <button class="cb" id="btn-dl-all" data-i18n="btn.dlTxtFile">↓ دانلود TCB.txt</button>
+          <button class="cb" id="btn-dl-all" data-i18n="btn.dlTxtFile">↓ دانلود فایل TXT</button>
         </div>
       </div>
       <div class="cfgl" id="lAll"></div>
