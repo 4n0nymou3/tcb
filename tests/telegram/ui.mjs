@@ -755,10 +755,10 @@ check('import/export: logLevel sits between tcpFastOpen and the LAN credentials 
 
 const readText = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const versionBadge = indexSource.match(/<span class="badge-label">TCB<\/span><span class="badge-value[^"]*">([^<]+)<\/span>/);
-check('version: the panel badge shows v7.3', !!versionBadge && versionBadge[1] === 'v7.3', versionBadge && versionBadge[1]);
-check('version: both READMEs announce v7.3 in their title', /^# Tunnel Config Builder \(TCB\) v7\.3$/m.test(readText('README.md')) && /^# Tunnel Config Builder \(TCB\) v7\.3$/m.test(readText('README_EN.md')));
+check('version: the panel badge shows v7.4', !!versionBadge && versionBadge[1] === 'v7.4', versionBadge && versionBadge[1]);
+check('version: both READMEs announce v7.4 in their title', /^# Tunnel Config Builder \(TCB\) v7\.4$/m.test(readText('README.md')) && /^# Tunnel Config Builder \(TCB\) v7\.4$/m.test(readText('README_EN.md')));
 check('version: no current-version reference to v7.1 remains in the panel, scripts or READMEs', ![indexSource, readText('README.md'), ...fs.readdirSync(path.join(root, 'js')).map((f) => readText('js/' + f))].some((txt) => /TCB\)? v7\.1|badge-value[^>]*>v7\.1/.test(txt)));
-check('version: the app version and the settings schema are independent numbers', versionBadge[1] === 'v7.3' && payload.schemaVersion === 9 && roundLog.schemaVersion === 9 && String(roundLog.schemaVersion) !== versionBadge[1].slice(1));
+check('version: the app version and the settings schema are independent numbers', versionBadge[1] === 'v7.4' && payload.schemaVersion === 9 && roundLog.schemaVersion === 9 && String(roundLog.schemaVersion) !== versionBadge[1].slice(1));
 check('i18n: the new label key exists in both languages', 'lbl.logLevel' in translations.fa && 'lbl.logLevel' in translations.en);
 
 
@@ -847,12 +847,15 @@ click('gb'); await sleep(800);
 const xNames = urlNameList();
 check('naming: XHTTP link names use XHTTP and CD', xNames.length === 3 && xNames.every((n) => /^TCB-VLESS-XHTTP-TLS443-W-CD-(IPv4_1|IPv6_1|Domain_1)-chrome$/.test(n)), xNames.join());
 check('naming: XHTTP group name and file names', JSON.parse(await grab('btn-cp-json')).remarks === '👽 TCB XHTTP Normal W 🚀' && (await dlName('btn-dl-json')) === 'TCB_XHTTP_Normal_W.json' && (await dlName('btn-dl-all')) === 'TCB_URL_XHTTP_Normal_W.txt');
+check('naming: viewer headers show the real download names', $('fnameJson').textContent === 'TCB_XHTTP_Normal_W.json' && $('fnameClash').textContent === 'TCB_Clash_XHTTP_Normal_W.yaml' && $('fnameSingbox').textContent === 'TCB_Singbox_XHTTP_Normal_W.json');
+check('naming: the URL download toast names the real file', (click('btn-dl-all'), $('toast').textContent.includes('TCB_URL_XHTTP_Normal_W.txt')), $('toast').textContent);
 click('btn-reset-all');
 await sleep(300);
 const dlCountAfterReset = downloads.length;
 click('btn-dl-json'); click('btn-dl-clash'); click('btn-dl-all');
 await sleep(30);
 check('naming: nothing can be downloaded after a reset', downloads.length === dlCountAfterReset);
+check('naming: viewer headers return to their defaults after a reset', $('fnameJson').textContent === 'TCB.json' && $('fnameClash').textContent === 'TCB.yaml' && $('fnameSingbox').textContent === 'TCB_Singbox.json');
 
 console.log(`\n${pass}/${pass + fail} ui checks passed.`);
 process.exit(fail ? 1 : 0);
