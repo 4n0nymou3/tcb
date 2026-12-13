@@ -38,7 +38,7 @@ Tunnel Config Builder is a web-based tool that lets you build VLESS and Trojan c
 - Chain Proxy — the ability to chain TCB configs to an external server (VLESS, Trojan, Shadowsocks, SOCKS5, or HTTP) to keep the outbound IP fixed, across all three JSON output formats (Xray, Sing-box, Clash)
 - JSON config dedicated to the Xray core, based on the latest known structure and rules of that core (including advanced Finalmask/Fragment)
 - Simultaneous generation of configs in four formats: VLESS/Trojan link, JSON for the Xray core (with least-ping support), JSON for Sing-box, and JSON for Clash / Mihomo
-- Smart config naming: each config's name is automatically determined by its state (Normal, Fragment, or ECH) and applied consistently across all three JSON/YAML output formats (Xray, Sing-box, Clash) as well as the downloaded file names; you can also set a custom name for your config if you'd like
+- Smart config naming: each config's name is automatically determined by its transport (WS or XHTTP), its state (Normal, Fragment, or ECH), and its deployment type (Worker or Pages), and applied consistently across all three JSON/YAML output formats (Xray, Sing-box, Clash) as well as the downloaded file names; the names of single link-format configs also carry details such as the protocol, TLS or non-TLS, the address type (IPv4, IPv6, or domain), and the Fingerprint; you can also set a custom name for your config if you'd like
 - Export and import of all page settings as a single file, for backup or quick settings transfer
 - One-click dedicated QR Code display for each config — generated fully offline with no external service or API required
 - Unique naming for every single link-format config (including protocol, IP number, and port) so no two configs share the same name
@@ -403,7 +403,7 @@ Cloudflare automatically creates the necessary DNS record and a valid TLS certif
 
 6. In the TCB panel, in Step 2, right below the main Worker/Pages address box, there's a checkbox labeled "I've also connected a custom domain to the Worker." Enabling it reveals a new text field; enter that same subdomain (e.g. `vpn.example.ir`) there.
 
-**Important note:** These two addresses aren't alternatives to each other — they're combined. The top box (your main Worker/Pages address) stays untouched and builds configs exactly as before; the second box only adds extra configs using your custom domain. The JSON and YAML configs (Xray, Sing-box, Clash) build both sets into one combined file, marked with the 🌐 emoji; the single link-format configs are built separately for both addresses, side by side, with a `-D` suffix on the custom-domain versions. Since a custom domain doesn't support non-TLS ports, its configs are always built as TLS-only — so at least one TLS port must be selected in the "Ports & Fingerprint" section, or the panel will warn you when generating configs.
+**Important note:** These two addresses aren't alternatives to each other — they're combined. The top box (your main Worker/Pages address) stays untouched and builds configs exactly as before; the second box only adds extra configs using your custom domain. The JSON and YAML configs (Xray, Sing-box, Clash) build both sets into one combined file, marked with the 🌐 emoji; the single link-format configs are built separately for both addresses, side by side, with a `CD` (short for Custom Domain) tag in the name of the custom-domain versions. Since a custom domain doesn't support non-TLS ports, its configs are always built as TLS-only — so at least one TLS port must be selected in the "Ports & Fingerprint" section, or the panel will warn you when generating configs.
 
 ### Fallback Domain
 
@@ -510,7 +510,11 @@ All four formats are built from the same settings (IPs, ports, Fingerprint, Frag
 
 ### Config Naming
 
-The name of all three JSON/YAML formats (Xray, Sing-box, Clash) is determined automatically and consistently based on the config's state: `Normal` for the regular mode, `Fragment` if Fragment is enabled, or `ECH` if ECH is enabled. In the optional "Config Name" field (at the end of Step 3's settings, after Chain Proxy), you can also enter a custom name; this name is applied to the config itself (across all three formats) as well as to the downloaded file names. If Chain Proxy is enabled, the ⛓️ emoji is also appended to this name.
+The name of all three JSON/YAML formats (Xray, Sing-box, Clash) is determined automatically and consistently, in the form `👽 TCB WS Normal W 🚀`: the first part is the transport (`WS` for WebSocket, or `XHTTP`), the second is the config's mode (`Normal` for the regular mode, `Fragment` if Fragment is enabled, or `ECH` if ECH is enabled), and the third is the deployment type (`W` for Worker, or `P` for Pages). In the optional "Config Name" field (at the end of Step 3's settings, after Chain Proxy), you can also enter a custom name; this name is applied to the config itself (across all three formats) as well as to the downloaded JSON/YAML file names. If Chain Proxy is enabled, the ⛓️ emoji is also appended to this name.
+
+The names of single link-format configs (and of the nodes inside the Sing-box and Clash configs) are also built automatically, for example `TCB-VLESS-WS-TLS443-ECH-W-IPv4_1-chrome`. Its parts are, in order: the protocol (`VLESS` or `TROJAN`), the transport (`WS` or `XHTTP`), the security and port (`TLS443` or `NoTLS80`), `ECH` (only on TLS configs when ECH is enabled), the deployment type (`W` for Worker, `P` for Pages), `CD` (only on configs built with a custom domain), the address type and number (`IPv4_1`, `IPv6_1`, or `Domain_1`), and finally the Fingerprint (only on TLS configs).
+
+The downloaded file names follow the same pattern: `TCB_WS_Normal_W.json` for Xray, `TCB_Singbox_WS_Normal_W.json` for Sing-box, `TCB_Clash_WS_Normal_W.yaml` for Clash, and `TCB_URL_WS_Normal_W.txt` for the single link-format configs. Since Fragment does not apply to link configs, the mode in the link file's name is only `Normal` or `ECH`.
 
 ### Clear All & Security
 
