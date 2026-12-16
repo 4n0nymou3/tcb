@@ -148,18 +148,18 @@ const baseBefore = $('tgSecret').dataset.base;
 const exportedText = w.IO.exportSettingsToString('worker');
 const payload = JSON.parse(exportedText);
 check('settings: schema version is 9 and telegram block is present', payload.schemaVersion === 9 && payload.data.telegramWebProxy.enabled === true && payload.data.telegramWebProxy.secretBase === baseBefore && payload.data.telegramWebProxy.randomPadding === true);
-check('settings: v8 payload passes compatibility check', w.IO.isCompatibleExport(payload));
+check('settings: current payload passes compatibility check', w.IO.isCompatibleExport(payload));
 setCk('tgEnable', false); setCk('tgPadding', false); $('tgSecret').dataset.base = '';
 w.IO.applyImportedSettings(payload);
 check('settings: import restores enabled, padding and secret base', $('tgEnable').checked && $('tgPadding').checked && $('tgSecret').dataset.base === baseBefore);
 const broken = JSON.parse(exportedText); broken.data.telegramWebProxy.secretBase = 'zz';
-check('settings: v8 payload with invalid secret base is rejected', !w.IO.isCompatibleExport(broken));
+check('settings: current payload with invalid secret base is rejected', !w.IO.isCompatibleExport(broken));
 const missing = JSON.parse(exportedText); delete missing.data.telegramWebProxy;
-check('settings: v8 payload without telegram block is rejected', !w.IO.isCompatibleExport(missing));
+check('settings: current payload without telegram block is rejected', !w.IO.isCompatibleExport(missing));
 const v7NoLan = JSON.parse(exportedText); delete v7NoLan.data.advancedJson.lanPassword;
-check('settings: v8 payload without LAN password is rejected', !w.IO.isCompatibleExport(v7NoLan));
+check('settings: current payload without LAN password is rejected', !w.IO.isCompatibleExport(v7NoLan));
 const badSelect = JSON.parse(exportedText); badSelect.data.fingerprint = 'nonexistent';
-check('settings: v8 payload with an unknown select value is rejected', !w.IO.isCompatibleExport(badSelect));
+check('settings: current payload with an unknown select value is rejected', !w.IO.isCompatibleExport(badSelect));
 const asVersion = (v) => { const c = JSON.parse(exportedText); if (v === undefined) delete c.schemaVersion; else c.schemaVersion = v; return c; };
 check('settings: v6 file with current fields present is rejected', !w.IO.isCompatibleExport(asVersion(6)));
 const v6Plain = asVersion(6); delete v6Plain.data.advancedJson.lanUsername; delete v6Plain.data.advancedJson.lanPassword;
@@ -197,7 +197,7 @@ await importFile(JSON.stringify(v6Plain));
 check('settings: rejected old file shows the translated error toast', $('toast').textContent === translations.fa['toast.oldSettingsFile']);
 const goodFile = JSON.parse(exportedText); goodFile.data.fragment.packets = 'sentinel-after';
 await importFile(JSON.stringify(goodFile));
-check('settings: valid v8 file imports through the real file input', $('fragPackets').value === 'sentinel-after');
+check('settings: valid current file imports through the real file input', $('fragPackets').value === 'sentinel-after');
 
 const topKeys = Object.keys(JSON.parse(exportedText));
 check('export: metadata keys come first in a fixed order', JSON.stringify(topKeys) === JSON.stringify(['appId', 'schemaVersion', 'exportedAt', 'data']));
@@ -713,43 +713,41 @@ for (const level of ['debug', 'info', 'warning', 'error', 'none']) {
   w.IO.applyImportedSettings(p);
   check(`import/export: logLevel ${level} is saved and restored`, p.schemaVersion === 9 && p.data.advancedJson.logLevel === level && compatible && $('logLevel').value === level);
 }
-const v8Base = (() => { const c = logPayload('error'); c.schemaVersion = 8; delete c.data.transport; return c; })();
-const v8Rejects = { 'unknown value': 'verbose', 'empty string': '', 'upper case': 'WARNING', 'trace': 'trace', 'warn': 'warn', 'silent': 'silent', 'number': 3, 'null': null, 'boolean': true, 'array': ['debug'] };
-for (const [label, value] of Object.entries(v8Rejects)) {
-  const bad = JSON.parse(JSON.stringify(v8Base)); bad.data.advancedJson.logLevel = value;
-  check(`import/export: schema 8 with logLevel ${label} is rejected`, !w.IO.isCompatibleExport(bad));
+const v9Base = logPayload('error');
+const logRejects = { 'unknown value': 'verbose', 'empty string': '', 'upper case': 'WARNING', 'trace': 'trace', 'warn': 'warn', 'silent': 'silent', 'number': 3, 'null': null, 'boolean': true, 'array': ['debug'] };
+for (const [label, value] of Object.entries(logRejects)) {
+  const bad = JSON.parse(JSON.stringify(v9Base)); bad.data.advancedJson.logLevel = value;
+  check(`import/export: a file with logLevel ${label} is rejected`, !w.IO.isCompatibleExport(bad));
 }
-const v8Missing = JSON.parse(JSON.stringify(v8Base)); delete v8Missing.data.advancedJson.logLevel;
-check('import/export: schema 8 without logLevel is rejected', !w.IO.isCompatibleExport(v8Missing));
-const v7Legacy = JSON.parse(JSON.stringify(v8Base)); v7Legacy.schemaVersion = 7; delete v7Legacy.data.advancedJson.logLevel;
-check('import/export: a valid schema 7 file without logLevel is accepted', w.IO.isCompatibleExport(v7Legacy) && w.IO.isValidImportPayload(v7Legacy));
-$('logLevel').value = 'debug';
-w.IO.applyImportedSettings(v7Legacy);
-check('import/export: importing schema 7 sets logLevel to none', $('logLevel').value === 'none');
-const v7WithField = JSON.parse(JSON.stringify(v8Base)); v7WithField.schemaVersion = 7;
-check('import/export: schema 7 carrying the schema 8 field is rejected', !w.IO.isCompatibleExport(v7WithField));
-const v7Broken = JSON.parse(JSON.stringify(v7Legacy)); delete v7Broken.data.advancedJson.lanPassword;
-check('import/export: a broken schema 7 file is rejected', !w.IO.isCompatibleExport(v7Broken));
-const v7BadSelect = JSON.parse(JSON.stringify(v7Legacy)); v7BadSelect.data.fingerprint = 'nonexistent';
-check('import/export: a schema 7 file with an unknown select value is rejected', !w.IO.isCompatibleExport(v7BadSelect));
-check('import/export: schema 6, 5, 9, "8", null and a missing version are rejected', [6, 5, 10, '8', null, undefined].every((v) => { const c = JSON.parse(JSON.stringify(v8Base)); if (v === undefined) delete c.schemaVersion; else c.schemaVersion = v; return !w.IO.isCompatibleExport(c); }));
-const v6Like = JSON.parse(JSON.stringify(v7Legacy)); v6Like.schemaVersion = 6;
-check('import/export: a schema 6 file shaped like schema 7 is rejected', !w.IO.isCompatibleExport(v6Like));
+const v9NoLog = JSON.parse(JSON.stringify(v9Base)); delete v9NoLog.data.advancedJson.logLevel;
+check('import/export: a file without logLevel is rejected', !w.IO.isCompatibleExport(v9NoLog));
+const v9NoTransport = JSON.parse(JSON.stringify(v9Base)); delete v9NoTransport.data.transport;
+check('import/export: a file without transport is rejected', !w.IO.isCompatibleExport(v9NoTransport));
+const v9BadTransport = JSON.parse(JSON.stringify(v9Base)); v9BadTransport.data.transport = 'grpc';
+check('import/export: a file with an unknown transport is rejected', !w.IO.isCompatibleExport(v9BadTransport));
+const v8Shaped = JSON.parse(JSON.stringify(v9Base)); v8Shaped.schemaVersion = 8; delete v8Shaped.data.transport;
+check('import/export: a genuine schema 8 file is rejected', !w.IO.isCompatibleExport(v8Shaped));
+const v7Shaped = JSON.parse(JSON.stringify(v8Shaped)); v7Shaped.schemaVersion = 7; delete v7Shaped.data.advancedJson.logLevel;
+check('import/export: a genuine schema 7 file is rejected', !w.IO.isCompatibleExport(v7Shaped));
+check('import/export: a file with current fields under schema 8 or 7 is rejected', [8, 7].every((v) => { const c = JSON.parse(JSON.stringify(v9Base)); c.schemaVersion = v; return !w.IO.isCompatibleExport(c); }));
+check('import/export: schema 8, 7, 6, 5, 10, "9", null and a missing version are rejected', [8, 7, 6, 5, 10, '9', null, undefined].every((v) => { const c = JSON.parse(JSON.stringify(v9Base)); if (v === undefined) delete c.schemaVersion; else c.schemaVersion = v; return !w.IO.isCompatibleExport(c); }));
 $('logLevel').value = 'info'; setVal('fragPackets', 'sentinel-log-before');
 const logStateBefore = comparable();
 for (const [label, value] of [['invalid logLevel', 'verbose'], ['numeric logLevel', 7]]) {
-  const bad = JSON.parse(JSON.stringify(v8Base)); bad.data.advancedJson.logLevel = value; bad.data.fragment.packets = 'sentinel-log-after';
+  const bad = JSON.parse(JSON.stringify(v9Base)); bad.data.advancedJson.logLevel = value; bad.data.fragment.packets = 'sentinel-log-after';
   await importFile(JSON.stringify(bad));
   check(`import/export: a rejected file with ${label} leaves every panel setting untouched`, comparable() === logStateBefore && $('fragPackets').value === 'sentinel-log-before');
 }
-await importFile(JSON.stringify(v8Missing));
-check('import/export: a rejected schema 8 file without logLevel changes nothing', comparable() === logStateBefore);
-const v7File = JSON.parse(JSON.stringify(v7Legacy)); v7File.data.fragment.packets = 'sentinel-v7';
-await importFile(JSON.stringify(v7File));
-check('import/export: a schema 7 file imports through the real file input with logLevel none', $('fragPackets').value === 'sentinel-v7' && $('logLevel').value === 'none' && $('toast').textContent === translations.fa['toast.settingsImported'], $('toast').textContent);
-const v8File = JSON.parse(JSON.stringify(v8Base)); v8File.data.advancedJson.logLevel = 'debug';
-await importFile(JSON.stringify(v8File));
-check('import/export: a schema 8 file restores its stored logLevel through the real file input', $('logLevel').value === 'debug');
+await importFile(JSON.stringify(v9NoLog));
+check('import/export: a rejected file without logLevel changes nothing', comparable() === logStateBefore);
+for (const [label, file] of [['schema 8', v8Shaped], ['schema 7', v7Shaped]]) {
+  const old = JSON.parse(JSON.stringify(file)); old.data.fragment.packets = 'sentinel-old';
+  await importFile(JSON.stringify(old));
+  check(`import/export: a ${label} file is refused through the real file input and changes nothing`, comparable() === logStateBefore && $('fragPackets').value === 'sentinel-log-before' && $('toast').textContent === translations.fa['toast.oldSettingsFile'], $('toast').textContent);
+}
+const v9File = JSON.parse(JSON.stringify(v9Base)); v9File.data.advancedJson.logLevel = 'debug';
+await importFile(JSON.stringify(v9File));
+check('import/export: a schema 9 file restores its stored logLevel through the real file input', $('logLevel').value === 'debug' && $('toast').textContent === translations.fa['toast.settingsImported'], $('toast').textContent);
 const roundLog = JSON.parse(w.IO.exportSettingsToString());
 check('import/export: logLevel sits between tcpFastOpen and the LAN credentials in the exported data', Object.keys(roundLog.data.advancedJson).join() === 'fakeDns,ipv6,lanAccess,tcpFastOpen,logLevel,lanUsername,lanPassword');
 
