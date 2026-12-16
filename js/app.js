@@ -373,7 +373,7 @@ function collectSettings() {
     frag2Packets: document.getElementById('frag2Packets').value.trim() || '1-1',
     frag2Length:  document.getElementById('frag2Length').value.trim()  || '100-200',
     frag2Interval: document.getElementById('frag2Interval').value.trim() || '10-20',
-    frag2MaxSplit: document.getElementById('frag2MaxSplit').value.trim() || '10',
+    frag2MaxSplit: document.getElementById('frag2MaxSplit').value.trim() || '3-6',
     fpUnsafeXray: document.getElementById('fpUnsafeXray').checked,
     cipherSuitesXray: document.getElementById('cipherSuitesXray').value.trim(),
     fakeDnsEnable: document.getElementById('fakeDns').value === '1',
