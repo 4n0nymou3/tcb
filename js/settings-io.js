@@ -35,14 +35,14 @@ function collectExportData() {
       fragment: {
         enabled: document.getElementById('fragEnable').checked,
         packets: document.getElementById('fragPackets').value,
-        interval: document.getElementById('fragInterval').value,
         length: document.getElementById('fragLength').value,
+        interval: document.getElementById('fragInterval').value,
         maxSplit: document.getElementById('fragMaxSplit').value,
         stage2: {
           enabled: document.getElementById('frag2Enable').checked,
           packets: document.getElementById('frag2Packets').value,
-          interval: document.getElementById('frag2Interval').value,
           length: document.getElementById('frag2Length').value,
+          interval: document.getElementById('frag2Interval').value,
           maxSplit: document.getElementById('frag2MaxSplit').value
         },
         xrayTls: {
