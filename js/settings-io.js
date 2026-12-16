@@ -1,7 +1,5 @@
 const APP_ID = 'tcb';
 const SCHEMA_VERSION = 9;
-const SCHEMA_VERSION_8 = 8;
-const SCHEMA_VERSION_7 = 7;
 const LOG_LEVEL_VALUES = ['debug', 'info', 'warning', 'error', 'none'];
 
 function collectExportData() {
@@ -157,11 +155,12 @@ function isOptionOf(id, value) {
   return !!el && [...el.options].some(o => o.value === value);
 }
 
-function hasExactExportShape(d, hasLogLevel, hasTransport) {
+function hasExactExportShape(d) {
   if (!isPlainObject(d)) return false;
+  if (d.deployTarget !== 'worker' && d.deployTarget !== 'pages') return false;
+  if (!hasValidTelegramShape(d.telegramWebProxy)) return false;
   if (!isStr(d.token)) return false;
   if (!isStr(d.trojanPassword)) return false;
-  if (d.deployTarget !== 'worker' && d.deployTarget !== 'pages') return false;
   if (!isStr(d.workerDomain)) return false;
   if (!isBool(d.customDomainUsed)) return false;
   if (!isStr(d.customDomain)) return false;
@@ -170,8 +169,7 @@ function hasExactExportShape(d, hasLogLevel, hasTransport) {
   if (!isPlainObject(d.protocols)) return false;
   if (!isBool(d.protocols.vless)) return false;
   if (!isBool(d.protocols.trojan)) return false;
-  if (hasTransport && (!isStr(d.transport) || !isOptionOf('transport', d.transport))) return false;
-  if (!hasTransport && 'transport' in d) return false;
+  if (!isStr(d.transport) || !isOptionOf('transport', d.transport)) return false;
   if (!isStrArray(d.tlsPorts)) return false;
   if (!isStrArray(d.wsPorts)) return false;
   if (!isStr(d.fingerprint) || !isOptionOf('fpSelect', d.fingerprint)) return false;
@@ -180,14 +178,14 @@ function hasExactExportShape(d, hasLogLevel, hasTransport) {
   if (!isPlainObject(d.fragment)) return false;
   if (!isBool(d.fragment.enabled)) return false;
   if (!isStr(d.fragment.packets)) return false;
-  if (!isStr(d.fragment.interval)) return false;
   if (!isStr(d.fragment.length)) return false;
+  if (!isStr(d.fragment.interval)) return false;
   if (!isStr(d.fragment.maxSplit)) return false;
   if (!isPlainObject(d.fragment.stage2)) return false;
   if (!isBool(d.fragment.stage2.enabled)) return false;
   if (!isStr(d.fragment.stage2.packets)) return false;
-  if (!isStr(d.fragment.stage2.interval)) return false;
   if (!isStr(d.fragment.stage2.length)) return false;
+  if (!isStr(d.fragment.stage2.interval)) return false;
   if (!isStr(d.fragment.stage2.maxSplit)) return false;
   if (!isPlainObject(d.fragment.xrayTls)) return false;
   if (!isBool(d.fragment.xrayTls.unsafeFingerprint)) return false;
@@ -198,8 +196,7 @@ function hasExactExportShape(d, hasLogLevel, hasTransport) {
   if (!isStr(d.advancedJson.ipv6) || !isOptionOf('ipv6', d.advancedJson.ipv6)) return false;
   if (!isStr(d.advancedJson.lanAccess) || !isOptionOf('lanAccess', d.advancedJson.lanAccess)) return false;
   if (!isStr(d.advancedJson.tcpFastOpen) || !isOptionOf('tcpFastOpen', d.advancedJson.tcpFastOpen)) return false;
-  if (hasLogLevel && (!isStr(d.advancedJson.logLevel) || !LOG_LEVEL_VALUES.includes(d.advancedJson.logLevel))) return false;
-  if (!hasLogLevel && 'logLevel' in d.advancedJson) return false;
+  if (!isStr(d.advancedJson.logLevel) || !LOG_LEVEL_VALUES.includes(d.advancedJson.logLevel)) return false;
   if (!isStr(d.advancedJson.lanUsername)) return false;
   if (!isStr(d.advancedJson.lanPassword)) return false;
 
@@ -255,20 +252,21 @@ function hasExactExportShape(d, hasLogLevel, hasTransport) {
   if (!isStr(d.chainConfig)) return false;
   if (!isStr(d.jsonName)) return false;
 
-  if (!hasValidTelegramShape(d.telegramWebProxy)) return false;
-
   return true;
 }
 
 export function isCompatibleExport(payload) {
-  if (payload.schemaVersion === SCHEMA_VERSION) return hasExactExportShape(payload.data, true, true);
-  if (payload.schemaVersion === SCHEMA_VERSION_8) return hasExactExportShape(payload.data, true, false);
-  if (payload.schemaVersion === SCHEMA_VERSION_7) return hasExactExportShape(payload.data, false, false);
-  return false;
+  return payload.schemaVersion === SCHEMA_VERSION && hasExactExportShape(payload.data);
 }
 
 export function applyImportedSettings(payload) {
   const d = payload.data;
+
+  const tg = d.telegramWebProxy;
+  document.getElementById('tgEnable').checked = tg.enabled;
+  document.getElementById('tgSecret').dataset.base = tg.secretBase;
+  delete document.getElementById('tgSecret').dataset.draft;
+  document.getElementById('tgPadding').checked = tg.randomPadding;
 
   document.getElementById('uid').value = d.token;
   document.getElementById('tpw').value = d.trojanPassword;
@@ -279,7 +277,7 @@ export function applyImportedSettings(payload) {
   document.getElementById('ips').value = d.ips;
   document.getElementById('protoVless').checked = d.protocols.vless;
   document.getElementById('protoTrojan').checked = d.protocols.trojan;
-  document.getElementById('transport').value = typeof d.transport === 'string' ? d.transport : 'ws';
+  document.getElementById('transport').value = d.transport;
 
   const tlsSet = new Set(d.tlsPorts);
   document.querySelectorAll('.ptls').forEach(el => { el.checked = tlsSet.has(el.value); });
@@ -292,14 +290,14 @@ export function applyImportedSettings(payload) {
 
   document.getElementById('fragEnable').checked = d.fragment.enabled;
   document.getElementById('fragPackets').value = d.fragment.packets;
-  document.getElementById('fragInterval').value = d.fragment.interval;
   document.getElementById('fragLength').value = d.fragment.length;
+  document.getElementById('fragInterval').value = d.fragment.interval;
   document.getElementById('fragMaxSplit').value = d.fragment.maxSplit;
 
   document.getElementById('frag2Enable').checked = d.fragment.stage2.enabled;
   document.getElementById('frag2Packets').value = d.fragment.stage2.packets;
-  document.getElementById('frag2Interval').value = d.fragment.stage2.interval;
   document.getElementById('frag2Length').value = d.fragment.stage2.length;
+  document.getElementById('frag2Interval').value = d.fragment.stage2.interval;
   document.getElementById('frag2MaxSplit').value = d.fragment.stage2.maxSplit;
 
   document.getElementById('fpUnsafeXray').checked = d.fragment.xrayTls.unsafeFingerprint;
@@ -309,7 +307,7 @@ export function applyImportedSettings(payload) {
   document.getElementById('ipv6').value = d.advancedJson.ipv6;
   document.getElementById('lanAccess').value = d.advancedJson.lanAccess;
   document.getElementById('tcpFastOpen').value = d.advancedJson.tcpFastOpen;
-  document.getElementById('logLevel').value = typeof d.advancedJson.logLevel === 'string' ? d.advancedJson.logLevel : 'none';
+  document.getElementById('logLevel').value = d.advancedJson.logLevel;
   document.getElementById('lanUsername').value = d.advancedJson.lanUsername;
   document.getElementById('lanPassword').value = d.advancedJson.lanPassword;
 
@@ -358,12 +356,6 @@ export function applyImportedSettings(payload) {
 
   document.getElementById('chainConfig').value = d.chainConfig;
   document.getElementById('jsonName').value = d.jsonName;
-
-  const tg = d.telegramWebProxy;
-  document.getElementById('tgEnable').checked = tg.enabled;
-  document.getElementById('tgPadding').checked = tg.randomPadding;
-  document.getElementById('tgSecret').dataset.base = tg.secretBase;
-  delete document.getElementById('tgSecret').dataset.draft;
 
   return d.deployTarget;
 }
