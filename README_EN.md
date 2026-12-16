@@ -416,18 +416,18 @@ In Step 2, below the Worker/Pages address box, there's an optional field labeled
 Enabling Fragment splits the TLS handshake data into smaller pieces, making it harder for DPI to detect. This setting fully and precisely applies to the JSON config dedicated to the Xray core; it also applies to the Sing-box JSON config, but only as a simple on/off flag (without precise control over piece length or timing, since Sing-box doesn't offer that level of control). The Clash/Mihomo format and the single-link URL configs (`vless://`, `trojan://`) don't support Fragment at all, and this setting has no effect on them. Fragment and ECH cannot be enabled at the same time.
 
 Fragment settings:
-- **Fragment Packets**: the type of data that gets fragmented. The value `tlshello` is recommended for fragmenting the TLS Client Hello.
-- **Fragment Interval**: the time interval between sending fragments (milliseconds).
-- **Fragment Length**: the size of each fragment (bytes).
-- **Fragment Max Split**: the maximum number of times a packet is split.
+- **packets**: the type of data that gets fragmented. The value `tlshello` is recommended for fragmenting the TLS Client Hello.
+- **lengths**: the size of each fragment (bytes).
+- **delays**: the time interval between sending fragments (milliseconds).
+- **maxSplit**: the maximum number of times a packet is split.
 
-In the Fragment Interval and Fragment Length fields, instead of a simple range (e.g. `10-20`), you can enter several comma-separated sequential values (e.g. `5,94,1`) so each cut has a different size or delay; the last value entered keeps repeating for any further cuts.
+In the lengths and delays fields, instead of a simple range (e.g. `10-20`), you can enter several comma-separated sequential values (e.g. `3-5,6-8,10-20`) so each cut has a different size or delay; the last value entered keeps repeating for any further cuts.
 
 #### Advanced Finalmask Settings (optional — Xray core JSON only)
 
 This section is a sub-part of the Fragment settings, designed for users facing severe upload restrictions on mobile or fixed networks. These settings only apply to the Xray core JSON config and have no effect on the Sing-box or Clash configs.
 
-- **Enable a second Fragment stage (two-layer)**: when enabled, the output of the first Fragment stage is split once more (equivalent to adding a second fragment object to the `finalmask.tcp` array). The Stage 2 Packets, Stage 2 Interval, Stage 2 Length, and Stage 2 Max Split fields work exactly like the first stage's fields and support the same comma-separated sequential-values syntax.
+- **Enable a second Fragment stage (two-layer)**: when enabled, the output of the first Fragment stage is split once more (equivalent to adding a second fragment object to the `finalmask.tcp` array). The Stage 2 packets, Stage 2 lengths, Stage 2 delays, and Stage 2 maxSplit fields work exactly like the first stage's fields and support the same comma-separated sequential-values syntax.
 - **Use the unsafe fingerprint instead of the selected one**: when enabled, instead of mimicking a specific browser's fingerprint (e.g. Chrome or Firefox), the Xray core builds a raw ClientHello packet with a fixed, predictable length. This option only affects the Xray core JSON output; the link format, Sing-box, and Clash still use the same fingerprint you selected in the "Ports & Fingerprint" section.
 - **Custom Cipher Suites**: optionally enter a custom list of cipher suites. This value is also only added to the Xray core JSON, and if the field is left empty, no extra field is added to the output at all.
 
