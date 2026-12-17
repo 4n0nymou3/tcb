@@ -1,5 +1,5 @@
 const APP_ID = 'tcb';
-const SCHEMA_VERSION = 9;
+const SCHEMA_VERSION = 10;
 const LOG_LEVEL_VALUES = ['debug', 'info', 'warning', 'error', 'none'];
 
 function collectExportData() {
@@ -33,14 +33,14 @@ function collectExportData() {
       fragment: {
         enabled: document.getElementById('fragEnable').checked,
         packets: document.getElementById('fragPackets').value,
-        length: document.getElementById('fragLength').value,
-        interval: document.getElementById('fragInterval').value,
+        lengths: document.getElementById('fragLength').value,
+        delays: document.getElementById('fragInterval').value,
         maxSplit: document.getElementById('fragMaxSplit').value,
         stage2: {
           enabled: document.getElementById('frag2Enable').checked,
           packets: document.getElementById('frag2Packets').value,
-          length: document.getElementById('frag2Length').value,
-          interval: document.getElementById('frag2Interval').value,
+          lengths: document.getElementById('frag2Length').value,
+          delays: document.getElementById('frag2Interval').value,
           maxSplit: document.getElementById('frag2MaxSplit').value
         },
         xrayTls: {
@@ -178,14 +178,14 @@ function hasExactExportShape(d) {
   if (!isPlainObject(d.fragment)) return false;
   if (!isBool(d.fragment.enabled)) return false;
   if (!isStr(d.fragment.packets)) return false;
-  if (!isStr(d.fragment.length)) return false;
-  if (!isStr(d.fragment.interval)) return false;
+  if (!isStr(d.fragment.lengths)) return false;
+  if (!isStr(d.fragment.delays)) return false;
   if (!isStr(d.fragment.maxSplit)) return false;
   if (!isPlainObject(d.fragment.stage2)) return false;
   if (!isBool(d.fragment.stage2.enabled)) return false;
   if (!isStr(d.fragment.stage2.packets)) return false;
-  if (!isStr(d.fragment.stage2.length)) return false;
-  if (!isStr(d.fragment.stage2.interval)) return false;
+  if (!isStr(d.fragment.stage2.lengths)) return false;
+  if (!isStr(d.fragment.stage2.delays)) return false;
   if (!isStr(d.fragment.stage2.maxSplit)) return false;
   if (!isPlainObject(d.fragment.xrayTls)) return false;
   if (!isBool(d.fragment.xrayTls.unsafeFingerprint)) return false;
@@ -290,14 +290,14 @@ export function applyImportedSettings(payload) {
 
   document.getElementById('fragEnable').checked = d.fragment.enabled;
   document.getElementById('fragPackets').value = d.fragment.packets;
-  document.getElementById('fragLength').value = d.fragment.length;
-  document.getElementById('fragInterval').value = d.fragment.interval;
+  document.getElementById('fragLength').value = d.fragment.lengths;
+  document.getElementById('fragInterval').value = d.fragment.delays;
   document.getElementById('fragMaxSplit').value = d.fragment.maxSplit;
 
   document.getElementById('frag2Enable').checked = d.fragment.stage2.enabled;
   document.getElementById('frag2Packets').value = d.fragment.stage2.packets;
-  document.getElementById('frag2Length').value = d.fragment.stage2.length;
-  document.getElementById('frag2Interval').value = d.fragment.stage2.interval;
+  document.getElementById('frag2Length').value = d.fragment.stage2.lengths;
+  document.getElementById('frag2Interval').value = d.fragment.stage2.delays;
   document.getElementById('frag2MaxSplit').value = d.fragment.stage2.maxSplit;
 
   document.getElementById('fpUnsafeXray').checked = d.fragment.xrayTls.unsafeFingerprint;
