@@ -49,6 +49,8 @@ jobs:
         run: node worker-dns.mjs
       - name: Worker connect and fallback
         run: node worker-connect.mjs
+      - name: Worker protocol
+        run: node worker-protocol.mjs
       - name: Core validation
         run: node core-validate.mjs
       - name: Core end-to-end
