@@ -1,5 +1,5 @@
 const APP_ID = 'tcb';
-const SCHEMA_VERSION = 10;
+const SCHEMA_VERSION = 11;
 const LOG_LEVEL_VALUES = ['debug', 'info', 'warning', 'error', 'none'];
 
 function collectExportData() {
