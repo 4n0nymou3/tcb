@@ -80,7 +80,7 @@ This step and Steps 2 to 4 are for building VLESS and Trojan configs by copying 
 
 At any step, you can use the "📤 Export Settings" button to download a backup file of all settings entered on the page (Token, Password, selected protocols, Worker/Pages address, IPs, ports, Fingerprint, WebSocket Path, Fragment settings, advanced JSON settings, ECH, DNS, routing rules, Observatory Settings, Chain Proxy, and the config name). Use the "📥 Import Settings" button to load that same file back into the page so all settings are restored automatically.
 
-The app version (1.13.0) and the settings-file schema version (schema 11) are two separate things. This button only accepts settings files exported from this very version of the panel (schema 11). Files from older versions (even if manually edited) and files with a future schema are always rejected, so an incomplete or mismatched set of settings can never be applied to the page by mistake. If you have an old settings file, you'll need to re-enter your settings manually in this version once, then export a fresh file.
+The settings-file version is always identical to the app version (1.13.0). This button only accepts settings files exported from this very version of the panel (1.13.0). Files from any other version, older (even if manually edited) or newer, are always rejected, so an incomplete or mismatched set of settings can never be applied to the page by mistake. If you have an old settings file, you'll need to re-enter your settings manually in this version once, then export a fresh file.
 
 ### Step 3 — Build the Config
 
