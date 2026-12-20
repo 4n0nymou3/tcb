@@ -739,10 +739,10 @@ check('import/export: a schema 10 file that still uses the old Fragment key name
 const v11OldNames = JSON.parse(JSON.stringify(v9Names)); v11OldNames.schemaVersion = 11;
 check('import/export: a schema 11 file that uses the old Fragment key names is rejected', !w.IO.isCompatibleExport(v11OldNames));
 const v10Exact = JSON.parse(JSON.stringify(v9Base)); v10Exact.schemaVersion = 10;
-check('import/export: a file with the exact 8.0 data shape but schema 10 (as exported by 7.5) is rejected', !w.IO.isCompatibleExport(v10Exact));
+check('import/export: a file with the exact current data shape but schema 10 (the previous export) is rejected', !w.IO.isCompatibleExport(v10Exact));
 const v12Future = JSON.parse(JSON.stringify(v9Base)); v12Future.schemaVersion = 12;
 check('import/export: a future schema 12 file is rejected', !w.IO.isCompatibleExport(v12Future));
-check('import/export: the 8.0 export itself is accepted', w.IO.isCompatibleExport(v9Base) && v9Base.schemaVersion === 11);
+check('import/export: the current export itself is accepted', w.IO.isCompatibleExport(v9Base) && v9Base.schemaVersion === 11);
 check('import/export: the exported Fragment keys carry the panel names in the core order', Object.keys(v9Base.data.fragment).slice(0, 5).join() === 'enabled,packets,lengths,delays,maxSplit' && Object.keys(v9Base.data.fragment.stage2).join() === 'enabled,packets,lengths,delays,maxSplit');
 $('logLevel').value = 'info'; setVal('fragPackets', 'sentinel-log-before');
 const logStateBefore = comparable();
@@ -766,10 +766,10 @@ check('import/export: logLevel sits between tcpFastOpen and the LAN credentials 
 
 const readText = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const versionBadge = indexSource.match(/<span class="badge-label">TCB<\/span><span class="badge-value[^"]*">([^<]+)<\/span>/);
-check('version: the panel badge shows v8.0', !!versionBadge && versionBadge[1] === 'v8.0', versionBadge && versionBadge[1]);
-check('version: both READMEs announce v8.0 in their title', /^# Tunnel Config Builder \(TCB\) v8\.0$/m.test(readText('README.md')) && /^# Tunnel Config Builder \(TCB\) v8\.0$/m.test(readText('README_EN.md')));
+check('version: the panel badge shows v1.13.0', !!versionBadge && versionBadge[1] === 'v1.13.0', versionBadge && versionBadge[1]);
+check('version: both READMEs announce v1.13.0 in their title', /^# Tunnel Config Builder \(TCB\) v1\.13\.0$/m.test(readText('README.md')) && /^# Tunnel Config Builder \(TCB\) v1\.13\.0$/m.test(readText('README_EN.md')));
 check('version: no current-version reference to v7.1 remains in the panel, scripts or READMEs', ![indexSource, readText('README.md'), ...fs.readdirSync(path.join(root, 'js')).map((f) => readText('js/' + f))].some((txt) => /TCB\)? v7\.1|badge-value[^>]*>v7\.1/.test(txt)));
-check('version: the app version and the settings schema are independent numbers', versionBadge[1] === 'v8.0' && payload.schemaVersion === 11 && roundLog.schemaVersion === 11 && String(roundLog.schemaVersion) !== versionBadge[1].slice(1));
+check('version: the app version and the settings schema are independent numbers', versionBadge[1] === 'v1.13.0' && payload.schemaVersion === 11 && roundLog.schemaVersion === 11 && String(roundLog.schemaVersion) !== versionBadge[1].slice(1));
 check('i18n: the new label key exists in both languages', 'lbl.logLevel' in translations.fa && 'lbl.logLevel' in translations.en);
 
 
