@@ -32,7 +32,7 @@ const xhOut = await generateOutputs(async (h) => { h.setVal('wdom', 'w.example')
 const wsX = JSON.parse(wsOut.xray);
 const xhX = JSON.parse(xhOut.xray);
 const xhC = JSON.parse(xhOut.clash);
-const TOKEN = xhX.outbounds.find((o) => o.protocol === 'vless').settings.vnext[0].users[0].id;
+const TOKEN = xhX.outbounds.find((o) => o.protocol === 'vless').settings.id;
 
 globalThis.fetch = async (u) => { const f = path.join(root, String(u)); return fs.existsSync(f) ? { ok: true, status: 200, text: async () => fs.readFileSync(f, 'utf8') } : { ok: false, status: 404, text: async () => '' }; };
 const { buildWorker } = await import(path.join(root, 'js/worker-builder.js'));
@@ -75,9 +75,9 @@ const toLocalXray = (src, socks, target, mutate) => {
   const cfg = JSON.parse(JSON.stringify(src));
   for (const o of cfg.outbounds) {
     if (o.protocol !== 'vless') continue;
-    o.settings.vnext[0].address = '127.0.0.1';
-    o.settings.vnext[0].port = target.port;
-    o.settings.vnext[0].users[0].id = TOKEN;
+    o.settings.address = '127.0.0.1';
+    o.settings.port = target.port;
+    o.settings.id = TOKEN;
     if (target.tls) { o.streamSettings.tlsSettings.serverName = 'x.example'; o.streamSettings.tlsSettings.pinnedPeerCertSha256 = pin; }
     else { o.streamSettings.security = 'none'; delete o.streamSettings.tlsSettings; }
     if (mutate) mutate(o);
