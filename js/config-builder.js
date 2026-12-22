@@ -92,14 +92,13 @@ function toFinalMaskArray(raw) {
 function buildStreamSettings(dom, path, fp, security, echEnable, echDns, fragEnable, fragPackets, fragLength, fragInterval, fragMaxSplit, outboundSockopt, advTls) {
   const isXhttp = !!(advTls && advTls.isXhttp);
   const streamSettings = isXhttp
-    ? { network: 'xhttp', xhttpSettings: { host: dom, path: path, mode: 'stream-one' }, sockopt: outboundSockopt }
-    : { network: 'ws', wsSettings: { host: dom, path: path }, sockopt: outboundSockopt };
+    ? { method: 'xhttp', xhttpSettings: { host: dom, path: path, mode: 'stream-one' }, sockopt: outboundSockopt }
+    : { method: 'websocket', wsSettings: { host: dom, path: path }, sockopt: outboundSockopt };
   if (security === 'tls') {
     streamSettings.security = 'tls';
     const tlsSettings = {
       fingerprint: (fragEnable && advTls && advTls.fpUnsafeXray) ? 'unsafe' : fp,
       serverName: randomizeCase(dom),
-      show: false,
       alpn: [isXhttp ? 'h2' : 'http/1.1']
     };
     if (echEnable) {
@@ -127,13 +126,16 @@ function buildStreamSettings(dom, path, fp, security, echEnable, echDns, fragEna
 }
 
 function buildChainStreamSettingsXray(pc) {
-  const streamSettings = { network: pc.network };
+  const streamSettings = {};
   if (pc.network === 'ws') {
+    streamSettings.method = 'websocket';
     streamSettings.wsSettings = pc.host ? { path: pc.path || '/', host: pc.host } : { path: pc.path || '/' };
   } else if (pc.network === 'grpc') {
+    streamSettings.method = 'grpc';
     streamSettings.grpcSettings = { serviceName: pc.serviceName || '', multiMode: false };
   } else {
-    streamSettings.tcpSettings = {};
+    streamSettings.method = 'raw';
+    streamSettings.rawSettings = {};
   }
 
   if (pc.security === 'tls') {
@@ -148,7 +150,7 @@ function buildChainStreamSettingsXray(pc) {
     streamSettings.realitySettings = {
       serverName: pc.sni || pc.address,
       fingerprint: pc.fp || 'chrome',
-      publicKey: pc.pbk,
+      password: pc.pbk,
       shortId: pc.sid || '',
       spiderX: '/'
     };
@@ -164,28 +166,23 @@ function buildChainOutboundXray(pc, dialerProxyTag, tag) {
   let protocol, settingsObj;
   if (pc.protocol === 'vless') {
     protocol = 'vless';
-    const user = { id: pc.uuid, encryption: pc.encryption || 'none', level: 8 };
-    if (pc.flow) user.flow = pc.flow;
-    settingsObj = { vnext: [{ address: pc.address, port: pc.port, users: [user] }] };
+    settingsObj = { address: pc.address, port: pc.port, id: pc.uuid, encryption: pc.encryption || 'none', level: 8 };
+    if (pc.flow) settingsObj.flow = pc.flow;
   } else if (pc.protocol === 'trojan') {
     protocol = 'trojan';
-    settingsObj = { servers: [{ address: pc.address, port: pc.port, password: pc.password, level: 8 }] };
+    settingsObj = { address: pc.address, port: pc.port, password: pc.password, level: 8 };
   } else if (pc.protocol === 'shadowsocks') {
     protocol = 'shadowsocks';
-    settingsObj = { servers: [{ address: pc.address, port: pc.port, method: pc.method, password: pc.password, level: 8 }] };
-  } else if (pc.protocol === 'socks') {
-    protocol = 'socks';
-    settingsObj = { servers: [{ address: pc.address, port: pc.port, users: pc.user ? [{ user: pc.user, pass: pc.pass }] : undefined }] };
-  } else if (pc.protocol === 'http') {
-    protocol = 'http';
-    settingsObj = { servers: [{ address: pc.address, port: pc.port, users: pc.user ? [{ user: pc.user, pass: pc.pass }] : undefined }] };
+    settingsObj = { address: pc.address, port: pc.port, method: pc.method, password: pc.password, level: 8 };
+  } else if (pc.protocol === 'socks' || pc.protocol === 'http') {
+    protocol = pc.protocol;
+    settingsObj = { address: pc.address, port: pc.port, user: pc.user, pass: pc.pass, level: 8 };
   }
 
   return {
     protocol: protocol,
     settings: settingsObj,
     streamSettings: streamSettings,
-    mux: { concurrency: -1, enabled: false },
     tag: tag
   };
 }
@@ -260,9 +257,8 @@ export function buildJsonConfig(token, password, dom, ips, tlsPorts, wsPorts, fp
         const tag = 'vless-proxy-' + idx;
         if (!firstProxyTag) firstProxyTag = tag;
         outbounds.push({
-          mux: { concurrency: -1, enabled: false },
           protocol: 'vless',
-          settings: { vnext: [{ address: ip, port: parseInt(port), users: [{ encryption: 'none', id: token, level: 8 }] }] },
+          settings: { address: ip, port: parseInt(port), id: token, encryption: 'none', level: 8 },
           streamSettings: buildStreamSettings(dom, path, fp, security, echEnable, echDns, fragEnable, fragPackets, fragLength, fragInterval, fragMaxSplit, outboundSockopt, advTls),
           tag: tag
         });
@@ -276,9 +272,8 @@ export function buildJsonConfig(token, password, dom, ips, tlsPorts, wsPorts, fp
         const tag = 'trojan-proxy-' + idx;
         if (!firstProxyTag) firstProxyTag = tag;
         outbounds.push({
-          mux: { concurrency: -1, enabled: false },
           protocol: 'trojan',
-          settings: { servers: [{ address: ip, port: parseInt(port), password: password, level: 8 }] },
+          settings: { address: ip, port: parseInt(port), password: password, level: 8 },
           streamSettings: buildStreamSettings(dom, path, fp, security, echEnable, echDns, fragEnable, fragPackets, fragLength, fragInterval, fragMaxSplit, outboundSockopt, advTls),
           tag: tag
         });
@@ -301,9 +296,8 @@ export function buildJsonConfig(token, password, dom, ips, tlsPorts, wsPorts, fp
           const tag = 'vless-proxy-d-' + idxD;
           if (!firstProxyTag) firstProxyTag = tag;
           outbounds.push({
-            mux: { concurrency: -1, enabled: false },
             protocol: 'vless',
-            settings: { vnext: [{ address: ip, port: parseInt(port), users: [{ encryption: 'none', id: token, level: 8 }] }] },
+            settings: { address: ip, port: parseInt(port), id: token, encryption: 'none', level: 8 },
             streamSettings: buildStreamSettings(customDomain, path, fp, 'tls', echEnable, echDns, fragEnable, fragPackets, fragLength, fragInterval, fragMaxSplit, outboundSockopt, advTls),
             tag: tag
           });
@@ -317,9 +311,8 @@ export function buildJsonConfig(token, password, dom, ips, tlsPorts, wsPorts, fp
           const tag = 'trojan-proxy-d-' + idxD;
           if (!firstProxyTag) firstProxyTag = tag;
           outbounds.push({
-            mux: { concurrency: -1, enabled: false },
             protocol: 'trojan',
-            settings: { servers: [{ address: ip, port: parseInt(port), password: password, level: 8 }] },
+            settings: { address: ip, port: parseInt(port), password: password, level: 8 },
             streamSettings: buildStreamSettings(customDomain, path, fp, 'tls', echEnable, echDns, fragEnable, fragPackets, fragLength, fragInterval, fragMaxSplit, outboundSockopt, advTls),
             tag: tag
           });
@@ -345,7 +338,7 @@ export function buildJsonConfig(token, password, dom, ips, tlsPorts, wsPorts, fp
   const balancerFallbackTag = parsedChain ? firstChainTag : firstProxyTag;
 
   outbounds.push({ protocol: 'freedom', streamSettings: { sockopt: { domainStrategy: 'UseIP' } }, tag: 'direct' });
-  outbounds.push({ protocol: 'blackhole', settings: { response: { type: 'http' } }, tag: 'block' });
+  outbounds.push({ protocol: 'freedom', settings: { firewall: [{ action: 'block', delay: 0, logLevel: 'none', reply: { type: 'http' } }] }, tag: 'block' });
   outbounds.push({ protocol: 'dns', settings: { rules: [{ action: 'hijack' }] }, tag: 'dns-out' });
 
   const dnsServers = [];
@@ -359,7 +352,7 @@ export function buildJsonConfig(token, password, dom, ips, tlsPorts, wsPorts, fp
     dnsServers.push({
       address: localDnsVal,
       domains: COUNTRY_GEOSITE[c] || [],
-      expectIPs: COUNTRY_GEOIP[c] || [],
+      expectedIPs: COUNTRY_GEOIP[c] || [],
       skipFallback: true,
       tag: tag
     });
@@ -378,7 +371,7 @@ export function buildJsonConfig(token, password, dom, ips, tlsPorts, wsPorts, fp
   const sniffingDestOverride = fakeDnsEnable ? ['http', 'tls', 'fakedns'] : ['http', 'tls'];
 
   const configObj = {
-    version: { min: '26.10.29' },
+    version: { min: '26.12.22' },
     dns: {
       hosts: {
         'domain:googleapis.cn': 'googleapis.com',
@@ -401,7 +394,7 @@ export function buildJsonConfig(token, password, dom, ips, tlsPorts, wsPorts, fp
         port: 10808,
         protocol: 'mixed',
         settings: lanAuth
-          ? { auth: 'password', accounts: [{ user: lanAuth.username, pass: lanAuth.password }], udp: true, userLevel: 8 }
+          ? { auth: 'password', users: [{ user: lanAuth.username, pass: lanAuth.password }], udp: true, userLevel: 8 }
           : { auth: 'noauth', udp: true, userLevel: 8 },
         sniffing: { destOverride: sniffingDestOverride, enabled: true, routeOnly: true },
         tag: 'mixed-in'
@@ -409,13 +402,13 @@ export function buildJsonConfig(token, password, dom, ips, tlsPorts, wsPorts, fp
       {
         listen: lanAccess ? '0.0.0.0' : '127.0.0.1',
         port: 10853,
-        protocol: 'dokodemo-door',
-        settings: { address: '1.1.1.1', network: 'tcp,udp', port: 53 },
+        protocol: 'tunnel',
+        settings: { rewriteAddress: '1.1.1.1', rewritePort: 53, allowedNetwork: 'tcp,udp' },
         tag: 'dns-in'
       }
     ],
     log: xrayLog,
-    observatory: { enableConcurrency: true, probeInterval: leastPingInterval, probeUrl: 'https://www.gstatic.com/generate_204', subjectSelector: balancerSelector },
+    observatory: { enableConcurrency: true, probeInterval: leastPingInterval, probeURL: 'https://www.gstatic.com/generate_204', subjectSelector: balancerSelector },
     burstObservatory: {
       subjectSelector: balancerSelector,
       pingConfig: {
@@ -436,18 +429,18 @@ export function buildJsonConfig(token, password, dom, ips, tlsPorts, wsPorts, fp
       balancers: [{ selector: balancerSelector, strategy: { type: 'leastPing' }, tag: 'proxy-round', fallbackTag: balancerFallbackTag }],
       domainStrategy: 'IPIfNonMatch',
       rules: [
-        { inboundTag: ['mixed-in'], outboundTag: 'dns-out', port: '53', type: 'field' },
-        { inboundTag: ['dns-in'], outboundTag: 'dns-out', type: 'field' },
-        { ip: ['geoip:private'], outboundTag: 'direct', type: 'field' },
-        { domain: ['geosite:private'], outboundTag: 'direct', type: 'field' },
-        ...(blockQuic ? [{ network: 'udp', outboundTag: 'block', type: 'field' }] : []),
-        ...(allBlockDomains.length ? [{ domain: allBlockDomains, outboundTag: 'block', type: 'field' }] : []),
-        ...(allBlockIps.length ? [{ ip: allBlockIps, outboundTag: 'block', type: 'field' }] : []),
-        { domain: allDirectDomains, outboundTag: 'direct', type: 'field' },
-        { ip: allDirectIps, outboundTag: 'direct', type: 'field' },
-        { inboundTag: domesticTags, outboundTag: 'direct', type: 'field' },
-        { balancerTag: 'proxy-round', inboundTag: ['dns-module'], type: 'field' },
-        { balancerTag: 'proxy-round', network: 'tcp,udp', type: 'field' }
+        { inboundTag: ['mixed-in'], outboundTag: 'dns-out', port: '53' },
+        { inboundTag: ['dns-in'], outboundTag: 'dns-out' },
+        { ip: ['geoip:private'], outboundTag: 'direct' },
+        { domain: ['geosite:private'], outboundTag: 'direct' },
+        ...(blockQuic ? [{ network: 'udp', outboundTag: 'block' }] : []),
+        ...(allBlockDomains.length ? [{ domain: allBlockDomains, outboundTag: 'block' }] : []),
+        ...(allBlockIps.length ? [{ ip: allBlockIps, outboundTag: 'block' }] : []),
+        { domain: allDirectDomains, outboundTag: 'direct' },
+        { ip: allDirectIps, outboundTag: 'direct' },
+        { inboundTag: domesticTags, outboundTag: 'direct' },
+        { balancerTag: 'proxy-round', inboundTag: ['dns-module'] },
+        { balancerTag: 'proxy-round', network: 'tcp,udp' }
       ]
     },
     stats: {}
