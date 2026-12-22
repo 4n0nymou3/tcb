@@ -51,6 +51,8 @@ jobs:
         run: node worker-connect.mjs
       - name: Worker protocol
         run: node worker-protocol.mjs
+      - name: Telegram session dial
+        run: node session-dial.mjs
       - name: Core validation
         run: node core-validate.mjs
       - name: Core end-to-end
