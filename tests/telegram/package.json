@@ -10,6 +10,7 @@
     "worker-dns": "node worker-dns.mjs",
     "worker-connect": "node worker-connect.mjs",
     "worker-protocol": "node worker-protocol.mjs",
+    "session-dial": "node session-dial.mjs",
     "core-validate": "node core-validate.mjs",
     "core-e2e": "node core-e2e.mjs",
     "e2e-worker": "bash run-e2e.sh worker",
