@@ -4,8 +4,8 @@ set -euo pipefail
 OUT="${1:?usage: fetch-cores.sh <target-dir> [pinned|latest]}"
 MODE="${2:-pinned}"
 
-XRAY_VERSION="v26.11.9"
-XRAY_SHA256="b651f7e1d9966ee2c1b1ee1bf8b52c72771824d3065dce96bbc8bcc19ed95f82"
+XRAY_VERSION="v26.12.22"
+XRAY_SHA256="70d9c5eaee8950b117c1a00ee118ae1e65d3bfd4217c7447a4b37b0cb9d7d34e"
 SINGBOX_VERSION="1.14.6"
 SINGBOX_SHA256="273e16c1c7881bee94d71e2e38f5bbb5e14971995fd8dd4e145394bf6d23311b"
 MIHOMO_VERSION="v1.19.34"
