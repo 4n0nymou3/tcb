@@ -25,6 +25,32 @@ const OBFUSCATED2_HEADER_LEN = 64;
 const INITIAL_STREAM_CREDIT = GLOBAL_LIMITS.initialStreamWindowBytes;
 const MAX_CONCURRENT_STREAMS_DEFAULT = GLOBAL_LIMITS.logicalStreamsPerSession;
 const TOMBSTONE_CAPACITY = GLOBAL_LIMITS.recentlyClosedStreamIdsPerSession;
+async function dialWithTimeout(connect, host, port, timeoutMs) {
+  let timer = null;
+  let timedOut = false;
+  const attempt = Promise.resolve().then(() => connect(host, port));
+  const guard = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      timedOut = true;
+      reject(new Error(`dial timeout after ${timeoutMs}ms`));
+    }, timeoutMs);
+  });
+  try {
+    return await Promise.race([attempt, guard]);
+  } finally {
+    clearTimeout(timer);
+    if (timedOut) {
+      attempt.then((late) => {
+        try {
+          Promise.resolve(late?.close?.()).catch(() => {
+          });
+        } catch {
+        }
+      }, () => {
+      });
+    }
+  }
+}
 class Stream {
   constructor(streamId, initialCredit) {
     this.id = streamId;
@@ -84,6 +110,7 @@ class Session {
     this._dcResolver = opts.dcResolver;
     if (!this._dcResolver) throw new Error("Session requires opts.dcResolver (see dc-config.js DcConfigCache)");
     this._maxStreams = opts.maxStreams ?? MAX_CONCURRENT_STREAMS_DEFAULT;
+    this._dialTimeoutMs = opts.dialTimeoutMs ?? GLOBAL_LIMITS.backendDialTimeoutMs;
     this._initialStreamCredit = opts.initialStreamCredit ?? INITIAL_STREAM_CREDIT;
     this._log = opts.log ?? (() => {
     });
@@ -207,7 +234,7 @@ class Session {
           const cut = addr.lastIndexOf(":");
           const host = addr.slice(0, cut).replace(/^\[|\]$/g, "");
           try {
-            socket = await this._connect(host, Number(addr.slice(cut + 1)));
+            socket = await dialWithTimeout(this._connect, host, Number(addr.slice(cut + 1)), this._dialTimeoutMs);
             break;
           } catch (err) {
             this._log(`stream=${st.id} connect to DC ${hs.targetDc} (${addr}) failed: ${err.message}`);
