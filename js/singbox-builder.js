@@ -384,14 +384,14 @@ export function buildSingboxConfig(token, password, dom, ips, tlsPorts, wsPorts,
       type: 'remote',
       tag: 'geosite-' + SINGBOX_GEOSITE_SUFFIX[c],
       format: 'binary',
-      url: 'https://raw.githubusercontent.com/Chocolate4U/Iran-sing-box-rules/rule-set/geosite-' + SINGBOX_GEOSITE_SUFFIX[c] + '.srs',
+      url: 'https://raw.githubusercontent.com/FDeghy/Iran-sing-box-rules/rule-set/geosite-' + SINGBOX_GEOSITE_SUFFIX[c] + '.srs',
       http_client: { detour: 'direct' }
     },
     {
       type: 'remote',
       tag: 'geoip-' + SINGBOX_GEOIP_SUFFIX[c],
       format: 'binary',
-      url: 'https://raw.githubusercontent.com/Chocolate4U/Iran-sing-box-rules/rule-set/geoip-' + SINGBOX_GEOIP_SUFFIX[c] + '.srs',
+      url: 'https://raw.githubusercontent.com/FDeghy/Iran-sing-box-rules/rule-set/geoip-' + SINGBOX_GEOIP_SUFFIX[c] + '.srs',
       http_client: { detour: 'direct' }
     }
   ]);
@@ -400,7 +400,7 @@ export function buildSingboxConfig(token, password, dom, ips, tlsPorts, wsPorts,
     type: 'remote',
     tag: tag,
     format: 'binary',
-    url: 'https://raw.githubusercontent.com/Chocolate4U/Iran-sing-box-rules/rule-set/' + SINGBOX_BLOCK_RULESET_URLS[tag],
+    url: 'https://raw.githubusercontent.com/FDeghy/Iran-sing-box-rules/rule-set/' + SINGBOX_BLOCK_RULESET_URLS[tag],
     http_client: { detour: 'direct' }
   }));
 
@@ -408,7 +408,7 @@ export function buildSingboxConfig(token, password, dom, ips, tlsPorts, wsPorts,
     type: 'remote',
     tag: tag,
     format: 'binary',
-    url: 'https://raw.githubusercontent.com/Chocolate4U/Iran-sing-box-rules/rule-set/' + tag + '.srs',
+    url: 'https://raw.githubusercontent.com/FDeghy/Iran-sing-box-rules/rule-set/' + tag + '.srs',
     http_client: { detour: 'direct' }
   }));
 
