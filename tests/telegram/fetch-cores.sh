@@ -62,14 +62,14 @@ check sing-box.tar.gz "$SINGBOX_SHA256"
 fetch mihomo.gz "https://github.com/MetaCubeX/mihomo/releases/download/${MIHOMO_VERSION}/mihomo-linux-amd64-${MIHOMO_VERSION}.gz"
 check mihomo.gz "$MIHOMO_SHA256"
 
-GEO_TAG="$(latest_tag Chocolate4U/Iran-v2ray-rules)"
+GEO_TAG="$(latest_tag FDeghy/Iran-v2ray-rules)"
 if [ -z "$GEO_TAG" ]; then
   echo "could not resolve the latest Iran-v2ray-rules release" >&2
   exit 1
 fi
 echo "geo data release: $GEO_TAG"
 for geo in geoip.dat geosite.dat; do
-  fetch "$geo" "https://github.com/Chocolate4U/Iran-v2ray-rules/releases/download/${GEO_TAG}/${geo}"
+  fetch "$geo" "https://github.com/FDeghy/Iran-v2ray-rules/releases/download/${GEO_TAG}/${geo}"
   if [ ! -s "$geo" ]; then
     echo "$geo is empty" >&2
     exit 1
