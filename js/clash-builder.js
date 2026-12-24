@@ -2,8 +2,8 @@ import { randomizeCase, resolveSelectedCountries, resolveSelectedBlockRules, res
 
 const CLASH_COUNTRY_RULES = {
   ir: {
-    geosite: { path: './ruleset/geosite-ir.txt', url: 'https://raw.githubusercontent.com/Chocolate4U/Iran-clash-rules/release/ir.txt', format: 'text', behavior: 'domain' },
-    geoip: { path: './ruleset/geoip-ir.txt', url: 'https://raw.githubusercontent.com/Chocolate4U/Iran-clash-rules/release/ircidr.txt', format: 'text', behavior: 'ipcidr' }
+    geosite: { path: './ruleset/geosite-ir.txt', url: 'https://raw.githubusercontent.com/FDeghy/Iran-clash-rules/release/ir.txt', format: 'text', behavior: 'domain' },
+    geoip: { path: './ruleset/geoip-ir.txt', url: 'https://raw.githubusercontent.com/FDeghy/Iran-clash-rules/release/ircidr.txt', format: 'text', behavior: 'ipcidr' }
   },
   cn: {
     geosite: { path: './ruleset/geosite-cn.yaml', url: 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/cn.yaml', format: 'yaml', behavior: 'domain' },
@@ -17,21 +17,21 @@ const CLASH_COUNTRY_RULES = {
 
 const CLASH_BLOCK_RULES = {
   ads: [
-    { name: 'category-ads-all', behavior: 'domain', path: './ruleset/category-ads-all.txt', url: 'https://raw.githubusercontent.com/Chocolate4U/Iran-clash-rules/release/category-ads-all.txt' }
+    { name: 'category-ads-all', behavior: 'domain', path: './ruleset/category-ads-all.txt', url: 'https://raw.githubusercontent.com/FDeghy/Iran-clash-rules/release/category-ads-all.txt' }
   ],
   porn: [
-    { name: 'nsfw', behavior: 'domain', path: './ruleset/nsfw.txt', url: 'https://raw.githubusercontent.com/Chocolate4U/Iran-clash-rules/release/nsfw.txt' }
+    { name: 'nsfw', behavior: 'domain', path: './ruleset/nsfw.txt', url: 'https://raw.githubusercontent.com/FDeghy/Iran-clash-rules/release/nsfw.txt' }
   ],
   malware: [
-    { name: 'malware', behavior: 'domain', path: './ruleset/malware.txt', url: 'https://raw.githubusercontent.com/Chocolate4U/Iran-clash-rules/release/malware.txt' },
-    { name: 'malware-cidr', behavior: 'ipcidr', path: './ruleset/malware-cidr.txt', url: 'https://raw.githubusercontent.com/Chocolate4U/Iran-clash-rules/release/malware-ip.txt' }
+    { name: 'malware', behavior: 'domain', path: './ruleset/malware.txt', url: 'https://raw.githubusercontent.com/FDeghy/Iran-clash-rules/release/malware.txt' },
+    { name: 'malware-cidr', behavior: 'ipcidr', path: './ruleset/malware-cidr.txt', url: 'https://raw.githubusercontent.com/FDeghy/Iran-clash-rules/release/malware-ip.txt' }
   ],
   phishing: [
-    { name: 'phishing', behavior: 'domain', path: './ruleset/phishing.txt', url: 'https://raw.githubusercontent.com/Chocolate4U/Iran-clash-rules/release/phishing.txt' },
-    { name: 'phishing-cidr', behavior: 'ipcidr', path: './ruleset/phishing-cidr.txt', url: 'https://raw.githubusercontent.com/Chocolate4U/Iran-clash-rules/release/phishing-ip.txt' }
+    { name: 'phishing', behavior: 'domain', path: './ruleset/phishing.txt', url: 'https://raw.githubusercontent.com/FDeghy/Iran-clash-rules/release/phishing.txt' },
+    { name: 'phishing-cidr', behavior: 'ipcidr', path: './ruleset/phishing-cidr.txt', url: 'https://raw.githubusercontent.com/FDeghy/Iran-clash-rules/release/phishing-ip.txt' }
   ],
   cryptominers: [
-    { name: 'cryptominers', behavior: 'domain', path: './ruleset/cryptominers.txt', url: 'https://raw.githubusercontent.com/Chocolate4U/Iran-clash-rules/release/cryptominers.txt' }
+    { name: 'cryptominers', behavior: 'domain', path: './ruleset/cryptominers.txt', url: 'https://raw.githubusercontent.com/FDeghy/Iran-clash-rules/release/cryptominers.txt' }
   ]
 };
 
