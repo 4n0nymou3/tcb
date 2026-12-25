@@ -11,7 +11,7 @@ import { toast, getChecked, row, downloadFile, renderCodeBlock, highlightJsonLin
 import { exportSettingsToString, isValidImportPayload, isCompatibleExport, applyImportedSettings } from './settings-io.js';
 import { generateQRMatrix, qrMatrixToSvg } from './qrcode.js';
 import { t, getLang, setLang, applyI18n } from './i18n.js';
-import { parseCustomRuleList, validateLanAuth, buildAddressLabels, resolveNodeName, resolveAutoNameSuffix, parseServerAddresses, isValidHostname, isValidUuid } from './proxy-utils.js';
+import { parseCustomRuleList, validateLanAuth, buildAddressLabels, resolveNodeName, resolveAutoNameSuffix, parseServerAddresses, isValidHostname, isValidUuid, parseRulesRepo, DEFAULT_RULES_OWNER } from './proxy-utils.js';
 
 let allC = [];
 let lastJsonStr = '';
@@ -390,6 +390,7 @@ function collectSettings() {
     jsonName:     document.getElementById('jsonName').value.trim(),
     customDomainUsed: document.getElementById('customDomainUsed').checked,
     customDomain: document.getElementById('customDomainInput').value.trim().replace(/^https?:\/\//i, '').replace(/\/+$/, ''),
+    rulesOwner: parseRulesRepo(document.getElementById('rulesRepo').value) || DEFAULT_RULES_OWNER,
     routingCountries: {
       ir: document.getElementById('routeIr').checked,
       cn: document.getElementById('routeCn').checked,
@@ -793,6 +794,13 @@ function silentWipeSensitiveState() {
   wipeClipboardBestEffort();
 }
 
+function updateRulesRepoUi() {
+  const value = document.getElementById('rulesRepo').value.trim();
+  const owner = parseRulesRepo(value);
+  document.getElementById('rulesRepoActive').textContent = `github.com/${owner || DEFAULT_RULES_OWNER}`;
+  document.getElementById('rulesRepoWarn').style.display = owner ? 'none' : '';
+}
+
 function resetFormElement(el) {
   if (el.tagName === 'SELECT') {
     const def = Array.from(el.options).find(o => o.defaultSelected) || el.options[0];
@@ -821,6 +829,7 @@ function resetAll() {
   toggleFrag2();
   toggleEch();
   toggleLanAuth();
+  updateRulesRepoUi();
   xhttpSnapshot = null;
   switchDeployTab('worker');
   updateCustomDomainField();
@@ -895,6 +904,7 @@ function importSettings(file) {
       return;
     }
     const restoredTarget = applyImportedSettings(parsed);
+    updateRulesRepoUi();
     xhttpSnapshot = null;
     switchDeployTab(restoredTarget);
     updateTransportUi();
@@ -1034,6 +1044,9 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('blockMalware').addEventListener('change', warnBlockRuleToggle);
   document.getElementById('blockPhishing').addEventListener('change', warnBlockRuleToggle);
   document.getElementById('blockCryptominers').addEventListener('change', warnBlockRuleToggle);
+  document.getElementById('rulesRepo').addEventListener('input', updateRulesRepoUi);
+  window.addEventListener('pageshow', updateRulesRepoUi);
+  updateRulesRepoUi();
   document.getElementById('leastPingInterval').addEventListener('input', sanitizeDurationInput);
   document.getElementById('leastLoadInterval').addEventListener('input', sanitizeDurationInput);
   document.getElementById('leastLoadTimeout').addEventListener('input', sanitizeDurationInput);
