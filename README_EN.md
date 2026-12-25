@@ -6,7 +6,7 @@
 
 <div align="left" dir="ltr">
 
-# Tunnel Config Builder (TCB) v1.14.0
+# Tunnel Config Builder (TCB) v1.15.0
 
 A tool for building VLESS and Trojan configs and the Telegram Web Proxy setup package for Cloudflare Workers and Cloudflare Pages — no VPS or personal server required
 
@@ -80,7 +80,7 @@ This step and Steps 2 to 4 are for building VLESS and Trojan configs by copying 
 
 At any step, you can use the "📤 Export Settings" button to download a backup file of all settings entered on the page (Token, Password, selected protocols, Worker/Pages address, IPs, ports, Fingerprint, WebSocket Path, Fragment settings, advanced JSON settings, ECH, DNS, routing rules, Observatory Settings, Chain Proxy, and the config name). Use the "📥 Import Settings" button to load that same file back into the page so all settings are restored automatically.
 
-The settings-file version is always identical to the app version (1.14.0). This button only accepts settings files exported from this very version of the panel (1.14.0). Files from any other version, older (even if manually edited) or newer, are always rejected, so an incomplete or mismatched set of settings can never be applied to the page by mistake. If you have an old settings file, you'll need to re-enter your settings manually in this version once, then export a fresh file.
+The settings-file version is always identical to the app version (1.15.0). This button only accepts settings files exported from this very version of the panel (1.15.0). Files from any other version, older (even if manually edited) or newer, are always rejected, so an incomplete or mismatched set of settings can never be applied to the page by mistake. If you have an old settings file, you'll need to re-enter your settings manually in this version once, then export a fresh file.
 
 ### Step 3 — Build the Config
 
@@ -450,6 +450,8 @@ Simply enabling the checkbox is enough. The default address in the DNS box (Clou
 - **Remote DNS / DoH**: the DNS server for traffic outside the selected countries (default: Cloudflare DoH). You can use the [DoH Proxy](https://github.com/4n0nymou3/cloudflare-doh-proxy) tool to build your own dedicated DoH server on Cloudflare.
 
 ### Routing Rules
+
+**Rules source for Sing-box and Clash**: you can enter your own <bdi>Iran-v2ray-rules</bdi> repository as `https://github.com/<user>/Iran-v2ray-rules`. Rule files are downloaded from the same user’s `Iran-sing-box-rules` and `Iran-clash-rules` repositories, so both must exist and keep the same file names and branches (`rule-set` and `release`). If the box is empty or the address is invalid, the default repository is used. The panel does not check that the repository exists. Xray and URL configs use your client’s own Geo Assets.
 
 This section contains two groups of checkboxes that are applied consistently across all three output formats (Xray, Sing-box, Clash):
 
