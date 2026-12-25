@@ -1,4 +1,4 @@
-import { randomizeCase, resolveSelectedCountries, resolveSelectedBlockRules, resolveSelectedSanctionRules, durationToSeconds, resolveTcbLabel, resolveLanAuth, resolveLogLevel, buildAddressLabels, resolveNodeName } from './proxy-utils.js';
+import { randomizeCase, resolveSelectedCountries, resolveSelectedBlockRules, resolveSelectedSanctionRules, durationToSeconds, resolveTcbLabel, resolveLanAuth, resolveLogLevel, buildAddressLabels, resolveNodeName, DEFAULT_RULES_OWNER } from './proxy-utils.js';
 
 const CLASH_COUNTRY_RULES = {
   ir: {
@@ -52,6 +52,16 @@ const CLASH_SANCTION_NAMES = {
   hp: 'hp',
   lenovo: 'lenovo'
 };
+
+function withRulesSource(provider, owner) {
+  const defaultPrefix = `https://raw.githubusercontent.com/${DEFAULT_RULES_OWNER}/Iran-clash-rules/`;
+  if (!owner || owner === DEFAULT_RULES_OWNER || !provider.url.startsWith(defaultPrefix)) return provider;
+  return {
+    ...provider,
+    path: provider.path.replace('./ruleset/', `./ruleset/${owner}/`),
+    url: `https://raw.githubusercontent.com/${owner}/Iran-clash-rules/` + provider.url.slice(defaultPrefix.length)
+  };
+}
 
 function toClashIpRule(ip, verdict) {
   const isV6 = ip.includes(':');
@@ -137,7 +147,7 @@ export function buildClashConfig(token, password, dom, ips, tlsPorts, wsPorts, f
   const selectedCountries = resolveSelectedCountries(routingCountries);
   const selectedBlockRules = resolveSelectedBlockRules(blockRules);
   const blockQuic = !!(blockRules && blockRules.quic);
-  const blockProviders = selectedBlockRules.flatMap(c => CLASH_BLOCK_RULES[c] || []);
+  const blockProviders = selectedBlockRules.flatMap(c => CLASH_BLOCK_RULES[c] || []).map(p => withRulesSource(p, settings.rulesOwner));
   const intervalSeconds = durationToSeconds(leastPingInterval, 180);
 
   const selectedSanctionRules = resolveSelectedSanctionRules(sanctionBypass);
@@ -335,7 +345,11 @@ export function buildClashConfig(token, password, dom, ips, tlsPorts, wsPorts, f
     ],
     'rule-providers': Object.fromEntries([
       ...selectedCountries.flatMap(c => {
-        const rules = CLASH_COUNTRY_RULES[c];
+        const source = CLASH_COUNTRY_RULES[c];
+        const rules = {
+          geosite: withRulesSource(source.geosite, settings.rulesOwner),
+          geoip: withRulesSource(source.geoip, settings.rulesOwner)
+        };
         return [
           ['geosite-' + c, {
             type: 'http',
