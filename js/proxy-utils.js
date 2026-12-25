@@ -220,3 +220,10 @@ export const LOG_LEVELS = ['debug', 'info', 'warning', 'error', 'none'];
 export function resolveLogLevel(value) {
   return LOG_LEVELS.includes(value) ? value : 'warning';
 }
+
+export const DEFAULT_RULES_OWNER = 'FDeghy';
+
+export function parseRulesRepo(value) {
+  const match = String(value || '').trim().match(/^(?:https?:\/\/)?(?:www\.)?github\.com\/([A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))\/Iran-(?:v2ray|sing-box|clash)-rules(?:\.git)?(?:[\/?#]\S*)?$/i);
+  return match ? match[1] : null;
+}
