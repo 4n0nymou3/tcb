@@ -1,4 +1,4 @@
-import { randomizeCase, resolveSelectedCountries, resolveSelectedBlockRules, resolveSelectedSanctionRules, durationToSeconds, resolveTcbLabel, resolveLanAuth, resolveLogLevel, buildAddressLabels, resolveNodeName } from './proxy-utils.js';
+import { randomizeCase, resolveSelectedCountries, resolveSelectedBlockRules, resolveSelectedSanctionRules, durationToSeconds, resolveTcbLabel, resolveLanAuth, resolveLogLevel, buildAddressLabels, resolveNodeName, DEFAULT_RULES_OWNER } from './proxy-utils.js';
 
 function isDomainAddr(addr) {
   return /^(?!-)(?:[A-Za-z0-9-]{1,63}\.)+[A-Za-z]{2,}$/.test(addr);
@@ -379,19 +379,21 @@ export function buildSingboxConfig(token, password, dom, ips, tlsPorts, wsPorts,
     routeRules.push({ ip_cidr: customBypassIps.map(toSingboxCidr), outbound: 'direct' });
   }
 
+  const rulesBase = 'https://raw.githubusercontent.com/' + (settings.rulesOwner || DEFAULT_RULES_OWNER) + '/Iran-sing-box-rules/rule-set/';
+
   const countryRulesetDefs = selectedCountries.flatMap(c => [
     {
       type: 'remote',
       tag: 'geosite-' + SINGBOX_GEOSITE_SUFFIX[c],
       format: 'binary',
-      url: 'https://raw.githubusercontent.com/FDeghy/Iran-sing-box-rules/rule-set/geosite-' + SINGBOX_GEOSITE_SUFFIX[c] + '.srs',
+      url: rulesBase + 'geosite-' + SINGBOX_GEOSITE_SUFFIX[c] + '.srs',
       http_client: { detour: 'direct' }
     },
     {
       type: 'remote',
       tag: 'geoip-' + SINGBOX_GEOIP_SUFFIX[c],
       format: 'binary',
-      url: 'https://raw.githubusercontent.com/FDeghy/Iran-sing-box-rules/rule-set/geoip-' + SINGBOX_GEOIP_SUFFIX[c] + '.srs',
+      url: rulesBase + 'geoip-' + SINGBOX_GEOIP_SUFFIX[c] + '.srs',
       http_client: { detour: 'direct' }
     }
   ]);
@@ -400,7 +402,7 @@ export function buildSingboxConfig(token, password, dom, ips, tlsPorts, wsPorts,
     type: 'remote',
     tag: tag,
     format: 'binary',
-    url: 'https://raw.githubusercontent.com/FDeghy/Iran-sing-box-rules/rule-set/' + SINGBOX_BLOCK_RULESET_URLS[tag],
+    url: rulesBase + '' + SINGBOX_BLOCK_RULESET_URLS[tag],
     http_client: { detour: 'direct' }
   }));
 
@@ -408,7 +410,7 @@ export function buildSingboxConfig(token, password, dom, ips, tlsPorts, wsPorts,
     type: 'remote',
     tag: tag,
     format: 'binary',
-    url: 'https://raw.githubusercontent.com/FDeghy/Iran-sing-box-rules/rule-set/' + tag + '.srs',
+    url: rulesBase + '' + tag + '.srs',
     http_client: { detour: 'direct' }
   }));
 
