@@ -29,7 +29,7 @@
       </div>
       <p class="hdr-sub" data-i18n="hdr.sub">ساخت کانفیگ‌های VLESS و Trojan برای Cloudflare Worker و Pages، به‌همراه قابلیت Telegram Web Proxy</p>
       <div class="badges">
-        <span class="badge"><span class="badge-label">TCB</span><span class="badge-value bv-blue">v1.14.0</span></span>
+        <span class="badge"><span class="badge-label">TCB</span><span class="badge-value bv-blue">v1.15.0</span></span>
         <span class="badge"><span class="badge-label">license</span><span class="badge-value bv-purple">MIT</span></span>
       </div>
     </div>
@@ -456,6 +456,11 @@
 
     <div class="fg mt-14 settings-box">
       <label class="box-lbl" data-i18n="lbl.routingRules">قوانین مسیریابی</label>
+      <label class="adv-lbl mb-8 txt-dir" for="rulesRepo" data-i18n="lbl.rulesRepo">منبع قوانین برای Sing-box و Clash</label>
+      <input type="text" id="rulesRepo" value="https://github.com/FDeghy/Iran-v2ray-rules" placeholder="https://github.com/FDeghy/Iran-v2ray-rules" autocomplete="off" spellcheck="false" autocapitalize="off" inputmode="url" dir="ltr"/>
+      <p class="hint mt-8"><span data-i18n="hint.rulesRepoActive">مخزن فعال:</span> <bdi id="rulesRepoActive" dir="ltr">github.com/FDeghy</bdi></p>
+      <p class="hint mt-6" id="rulesRepoWarn" style="display:none" data-i18n="hint.rulesRepoInvalid">⚠️ آدرس خالی یا نامعتبر است؛ از مخزن پیشفرض استفاده می‌شود.</p>
+      <p class="hint mt-6 mb-10" data-i18n="hint.rulesRepo">آدرس مخزن <bdi>Iran-v2ray-rules</bdi> در GitHub را وارد کنید. فایل‌ها از مخزن‌های <bdi>Iran-sing-box-rules</bdi> و <bdi>Iran-clash-rules</bdi> همان کاربر دریافت می‌شوند، پس هر دو باید وجود داشته باشند. پنل وجود آن‌ها را بررسی نمی‌کند. کانفیگ‌های Xray و URL از Geo Assets خود کلاینت استفاده می‌کنند و این کادر روی آن‌ها اثری ندارد.</p>
       <label class="adv-lbl mb-8 txt-dir" data-i18n="lbl.bypassRules">دور زدن پروکسی (Bypass rules) — کشورهایی که به‌صورت مستقیم مسیریابی شوند</label>
       <div class="port-row mb-10">
         <label class="ck-lbl"><input type="checkbox" id="routeIr" checked> <span data-i18n="country.ir">ایران</span></label>
