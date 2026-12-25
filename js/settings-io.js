@@ -1,5 +1,5 @@
 const APP_ID = 'tcb';
-const SCHEMA_VERSION = '1.14.0';
+const SCHEMA_VERSION = '1.15.0';
 const LOG_LEVEL_VALUES = ['debug', 'info', 'warning', 'error', 'none'];
 
 function collectExportData() {
@@ -65,6 +65,7 @@ function collectExportData() {
         local: document.getElementById('localDns').value,
         remote: document.getElementById('remoteDns').value
       },
+      rulesRepo: document.getElementById('rulesRepo').value,
       routingCountries: {
         ir: document.getElementById('routeIr').checked,
         cn: document.getElementById('routeCn').checked,
@@ -208,6 +209,8 @@ function hasExactExportShape(d) {
   if (!isStr(d.dns.local)) return false;
   if (!isStr(d.dns.remote)) return false;
 
+  if (!isStr(d.rulesRepo)) return false;
+
   if (!isPlainObject(d.routingCountries)) return false;
   if (!isBool(d.routingCountries.ir)) return false;
   if (!isBool(d.routingCountries.cn)) return false;
@@ -316,6 +319,8 @@ export function applyImportedSettings(payload) {
 
   document.getElementById('localDns').value = d.dns.local;
   document.getElementById('remoteDns').value = d.dns.remote;
+
+  document.getElementById('rulesRepo').value = d.rulesRepo;
 
   document.getElementById('routeIr').checked = d.routingCountries.ir;
   document.getElementById('routeCn').checked = d.routingCountries.cn;
